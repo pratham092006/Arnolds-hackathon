@@ -1,27 +1,25 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:record/record.dart';
 
-import 'api.dart';
-
 typedef VoiceUpdate = void Function(String id, String status, [String? text]);
 
-/// Records speech with the system microphone and has the API transcribe it. The in-app
-/// browser has no speech recognition, so the web page uses this for every language.
+/// Records speech with the system microphone and hands the WAV to the web page, which has
+/// the API transcribe it. The in-app browser has no speech recognition, so the page uses
+/// this for every language. [start]'s language is checked by the caller.
 class DeviceVoice {
-  DeviceVoice(this._api, this._update);
+  DeviceVoice(this._update);
 
   static const languages = {'en', 'hi', 'mr', 'ta', 'bn', 'te', 'gu'};
 
-  final CitizenApi _api;
   final VoiceUpdate _update;
   final AudioRecorder _recorder = AudioRecorder();
   static const _sampleRate = 16000;
   static const _maxBytes = _sampleRate * 2 * 30;
 
   String? _id;
-  String _language = 'mr';
   Timer? _deadline;
   StreamSubscription<Uint8List>? _stream;
   bool _recording = false;
@@ -34,7 +32,6 @@ class DeviceVoice {
       return;
     }
     _id = id;
-    _language = language;
     try {
       final allowed = await _recorder.hasPermission();
       if (_id != id) return;
@@ -92,17 +89,12 @@ class DeviceVoice {
         _update(id, 'error', 'Record at least half a second of speech.');
         return;
       }
-      final text = await _api.transcribe(_makeWav(pcm), _language);
-      if (_id == id) _update(id, 'result', text);
+      // Hand the WAV to the web page, which uploads it through the portal's origin. The app's
+      // own networking to a LAN address can be blocked by iOS (Local Network permission).
+      if (_id == id) _update(id, 'audio', base64Encode(_makeWav(pcm)));
     } catch (error) {
       if (_id == id) {
-        _update(
-          id,
-          'error',
-          error is ApiException
-              ? error.message
-              : 'Could not transcribe the speech.',
-        );
+        _update(id, 'error', 'Could not record the speech.');
       }
     } finally {
       if (_id == id) await cancel();

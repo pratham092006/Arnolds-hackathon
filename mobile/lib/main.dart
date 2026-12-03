@@ -245,7 +245,7 @@ class _PortalState extends State<Portal> with WidgetsBindingObserver {
     final language = parts.length == 3 ? parts[2] : 'mr';
     if (!DeviceVoice.languages.contains(language)) return;
     if (action == 'start') {
-      _voice ??= DeviceVoice(_api, _sendVoiceUpdate);
+      _voice ??= DeviceVoice(_sendVoiceUpdate);
       await _voice!.start(id, language);
     } else if (action == 'stop') {
       await _voice?.stop(id);

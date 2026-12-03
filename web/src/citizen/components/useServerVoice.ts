@@ -31,8 +31,32 @@ export function useServerVoice(onText: (text: string) => void, language: string)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetchController = useRef<AbortController | null>(null);
   const onTextRef = useRef(onText);
+  const languageRef = useRef(language);
 
   useEffect(() => { onTextRef.current = onText; }, [onText]);
+  useEffect(() => { languageRef.current = language; }, [language]);
+
+  /** Upload a recording from this page (same origin as the portal) and insert the text. */
+  async function transcribeHere(active: string, audio: Blob) {
+    setStatus("processing");
+    const controller = new AbortController();
+    fetchController.current = controller;
+    try {
+      const text = await transcribeSpeech(audio, languageRef.current, controller.signal);
+      if (id.current === active) onTextRef.current(text);
+    } catch (failure) {
+      if (id.current === active) {
+        setError(failure instanceof Error ? failure.message : tRef.current("voice_failed"));
+      }
+    } finally {
+      if (id.current === active) {
+        id.current = null;
+        setStatus("idle");
+      }
+    }
+  }
+  const transcribeRef = useRef(transcribeHere);
+  transcribeRef.current = transcribeHere;
 
   useEffect(() => {
     const listener = (event: Event) => {
@@ -43,6 +67,13 @@ export function useServerVoice(onText: (text: string) => void, language: string)
         case "processing":
           setStatus(update.status);
           return;
+        case "audio": {
+          // The phone app recorded a WAV (base64). Upload it from the page: the page's requests
+          // go through the portal's own origin, which the app's native networking may not reach.
+          const bytes = Uint8Array.from(atob(update.text ?? ""), (c) => c.charCodeAt(0));
+          void transcribeRef.current(update.id, new Blob([bytes], { type: "audio/wav" }));
+          return;
+        }
         case "cancelled":
           break;
         case "result":
@@ -90,21 +121,18 @@ export function useServerVoice(onText: (text: string) => void, language: string)
     recording.current = null;
     if (timer.current) clearTimeout(timer.current);
     setStatus("processing");
-    const controller = new AbortController();
-    fetchController.current = controller;
+    let audio: Blob;
     try {
-      const text = await transcribeSpeech(await current.stop(), language, controller.signal);
-      if (id.current === active) onTextRef.current(text);
+      audio = await current.stop();
     } catch (failure) {
       if (id.current === active) {
         setError(failure instanceof Error ? failure.message : t("voice_failed"));
-      }
-    } finally {
-      if (id.current === active) {
         id.current = null;
         setStatus("idle");
       }
+      return;
     }
+    await transcribeHere(active, audio);
   }
 
   async function start() {
