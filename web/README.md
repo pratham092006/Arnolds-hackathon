@@ -8,7 +8,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-With no `NEXT_PUBLIC_API_URL` set, the citizen app runs on an in-browser mock (classifier, extraction, escalation engine), so it works before the API is ready. Set `NEXT_PUBLIC_API_URL=http://localhost:8000` in `web/.env.local` to use the FastAPI back end.
+The app needs the FastAPI back end running (see `api/`). It calls `NEXT_PUBLIC_API_URL`, or `http://localhost:8000` when that is unset; put it in `web/.env.local` to point elsewhere. There is no offline mock.
 
 ## Folder ownership (to avoid merge conflicts)
 
@@ -59,7 +59,7 @@ The IDs depend on seed order; check with `select id, name from users`. `src/citi
 
 ## Officer console
 
-`/officer` (queue, E1), `/officer/cases/{id}` (case view and actions, E2), `/officer/escalations` (supervisors, E3) and `/bank` (simulated fraud desk, B2). It needs the API (no mock). Sign in by picking a seeded persona; the persona's user ID goes in `X-Demo-User`.
+`/officer` (queue, E1), `/officer/cases/{id}` (case view and actions, E2), `/officer/escalations` (supervisors, E3) and `/bank` (simulated fraud desk, B2). It needs the API. Sign in by picking a seeded persona; the persona's user ID goes in `X-Demo-User`.
 
 ## Demo mode
 

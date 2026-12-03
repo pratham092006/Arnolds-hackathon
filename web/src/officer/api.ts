@@ -1,7 +1,7 @@
 // Officer console API client. Talks to the FastAPI back end only (no mock): the officer side
 // is about real cases. Dev auth: the chosen persona's users.id goes in X-Demo-User.
 
-export const API = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
+export const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 const KEY = "cs_officer_persona";
 
 export function getPersona(): number | null {

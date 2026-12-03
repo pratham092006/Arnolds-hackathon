@@ -1,7 +1,7 @@
 /* Cyber Suraksha 2.0 service worker (owner: Pratham, citizen PWA).
  *
  * - Precaches the citizen pages plus the JS/CSS they reference, so the app
- *   opens and works offline (the in-browser mock needs no network).
+ *   opens offline (filing and checking still need the API).
  * - Pages: network first, falling back to the cache, then to /offline.
  * - /_next/static and icons: cache first (file names are content-hashed).
  * - OCR engine and language data (CDN): cache first after the first use.
@@ -9,7 +9,7 @@
  *
  * Bump VERSION to force clients onto a new cache.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const OCR = `ocr-${VERSION}`;

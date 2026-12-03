@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, Search, Siren } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
-import { getComplaint, listMyComplaints, seedDemoCase, USING_MOCK } from "@/citizen/lib/api";
+import { getComplaint, listMyComplaints } from "@/citizen/lib/api";
 import { LADDER } from "@/citizen/lib/sla";
 import type { Complaint } from "@/citizen/lib/types";
 
@@ -65,17 +65,6 @@ export default function TrackPage() {
       <section className="mt-8">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-navy-900">{t("on_device")}</h2>
-          {USING_MOCK && (
-            <button
-              onClick={() => {
-                const c = seedDemoCase();
-                router.push(`/track/${c.ack_no}`);
-              }}
-              className="text-sm text-navy-700 hover:underline"
-            >
-              {t("load_demo")}
-            </button>
-          )}
         </div>
         {mine.length === 0 ? (
           <p className="mt-3 text-sm text-slate-600">
