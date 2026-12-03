@@ -15,6 +15,7 @@ import type { StaffAuthMode } from "@/officer/lib/auth-headers";
 const KEY = "cs_staff_persona";
 const StaffCtx = createContext<{
   persona: Persona; setPersona: (id: number) => void;
+  personas: Persona[];
   demo: boolean; authenticated: boolean; signOut?: () => Promise<void>;
 } | null>(null);
 
@@ -43,14 +44,24 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
 
 function DemoStaffProvider({ children }: { children: React.ReactNode }) {
   const [id, setId] = useState<number>(PERSONAS[0].id);
+  const [personas, setPersonas] = useState<Persona[]>(PERSONAS);
+  useEffect(() => {
+    let active = true;
+    api.officers(PERSONAS.find((p) => p.role === "i4c_admin")!.id).then((officers) => {
+      if (!active) return;
+      setPersonas([...PERSONAS, ...officers.filter((o) => !PERSONAS.some((p) => p.id === o.id))
+        .map((o): Persona => ({ id: o.id, name: o.name, role: "io", title: o.station_name ?? "Investigating officer" }))]);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     try {
       const saved = Number(localStorage.getItem(KEY));
-      if (PERSONAS.some((p) => p.id === saved)) setId(saved);
+      if (personas.some((p) => p.id === saved)) setId(saved);
     } catch {
       /* storage blocked */
     }
-  }, []);
+  }, [personas]);
   const setPersona = useCallback((next: number) => {
     setId(next);
     try {
@@ -59,16 +70,16 @@ function DemoStaffProvider({ children }: { children: React.ReactNode }) {
       /* storage blocked */
     }
   }, []);
-  const persona = PERSONAS.find((p) => p.id === id) ?? PERSONAS[0];
+  const persona = personas.find((p) => p.id === id) ?? PERSONAS[0];
   // Remount private screens when identity changes so forms and old case data disappear immediately.
-  return <StaffCtx.Provider key={id} value={{ persona, setPersona, demo: true, authenticated: true }}>{children}</StaffCtx.Provider>;
+  return <StaffCtx.Provider key={persona.id} value={{ persona, personas, setPersona, demo: true, authenticated: true }}>{children}</StaffCtx.Provider>;
 }
 
 function AuthenticatedStaff({ children }: { children: React.ReactNode }) {
   const session = useStaffSession();
   const publicPage = usePathname() === "/dashboard";
   const persona = session.persona ?? { id: 0, name: "Visitor", role: "io" as const, title: "Public access" };
-  const context = { persona, setPersona: () => {}, demo: false,
+  const context = { persona, personas: [], setPersona: () => {}, demo: false,
     authenticated: Boolean(session.persona), signOut: session.signOut };
   return <StaffCtx.Provider key={session.persona?.id ?? "signed-out"} value={context}>
     {publicPage || session.persona ? children : session.loading
@@ -228,7 +239,7 @@ function Inbox({ as }: { as: number }) {
 }
 
 export function StaffHeader() {
-  const { persona, setPersona, demo, authenticated, signOut } = useStaff();
+  const { persona, personas, setPersona, demo, authenticated, signOut } = useStaff();
   const path = usePathname();
   const nav = [
     authenticated && persona.role !== "bank" && { href: "/officer", label: "My queue" },
@@ -258,7 +269,7 @@ export function StaffHeader() {
           <label htmlFor="persona" className="sr-only">Signed in as (demo)</label>
           <select id="persona" value={persona.id} onChange={(e) => setPersona(Number(e.target.value))}
             className="max-w-56 rounded-lg border border-navy-600 bg-navy-800 px-2 py-1.5 text-sm">
-            {PERSONAS.map((p) => (
+            {personas.map((p) => (
               <option key={p.id} value={p.id}>{p.name} ({p.role.replace("_", " ")})</option>
             ))}
           </select>

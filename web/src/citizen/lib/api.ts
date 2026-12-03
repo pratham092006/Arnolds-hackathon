@@ -1,8 +1,6 @@
-// Single entry point the UI uses for data.
-//
-// - NEXT_PUBLIC_API_URL unset: the in-browser mock answers (front end runs standalone).
-// - NEXT_PUBLIC_API_URL set: calls go to Joshua's FastAPI back end (api/openapi.json).
-//   Responses are adapted to the UI types in ./types, so the pages don't care which is used.
+// Single entry point the UI uses for data: Joshua's FastAPI back end (api/openapi.json),
+// at NEXT_PUBLIC_API_URL (default http://localhost:8000). Responses are adapted to the
+// UI types in ./types.
 //
 // Dev auth: the API trusts the X-Demo-User header (a users.id) when SUPABASE_JWT_SECRET is
 // unset. NEXT_PUBLIC_DEMO_USER_ID is the citizen (seed: "Demo Ramesh"), and
@@ -12,17 +10,12 @@ import type {
   CaseEvent, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
   Level, NewComplaintInput, Notification, ScamCheckResult, Status, Verdict,
 } from "./types";
-import { CATEGORIES, PREVENTION_TIPS } from "./categories";
-import type { DemoSettings } from "./sla";
-import { classifyStory } from "./mock/classifier";
-import { extractEvidence } from "./mock/extract";
-import { reportSuspectLocal, runScamCheck } from "./mock/scamcheck";
-import * as store from "./mock/store";
+import { CATEGORIES } from "./categories";
+import { DEFAULT_DEMO, type DemoSettings } from "./sla";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 const DEMO_USER = process.env.NEXT_PUBLIC_DEMO_USER_ID ?? "36";
 const DEMO_ADMIN = process.env.NEXT_PUBLIC_DEMO_ADMIN_ID ?? "34";
-export const USING_MOCK = !BASE;
 
 async function http<T>(path: string, init?: RequestInit & { as?: string }): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
@@ -47,8 +40,6 @@ async function http<T>(path: string, init?: RequestInit & { as?: string }): Prom
   }
   return (res.status === 204 ? undefined : res.json()) as Promise<T>;
 }
-
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ------------------------------------------------------------------ API shapes (subset)
 
@@ -303,18 +294,14 @@ function toExtracted(r: {
 // ------------------------------------------------------------------ AI (A2, A3)
 
 export async function classify(story: string, language: string): Promise<Classification> {
-  if (BASE) {
-    const r = await http<{ subcategory: string; subcategory_label: string; confidence: number; summary_en: string; source: string }>(
-      "/ai/classify",
-      { method: "POST", body: JSON.stringify({ text: story }) },
-    );
-    const { category, subcategory } = uiCategory(r.subcategory, r.subcategory_label);
-    // The rules fallback echoes the story as its "summary"; only show a real AI summary.
-    return { category, subcategory, confidence: r.confidence, reasons: r.source === "llm" && r.summary_en ? [r.summary_en] : [] };
-  }
-  void language;
-  await delay(600);
-  return classifyStory(story);
+  void language; // the server detects the language itself
+  const r = await http<{ subcategory: string; subcategory_label: string; confidence: number; summary_en: string; source: string }>(
+    "/ai/classify",
+    { method: "POST", body: JSON.stringify({ text: story }) },
+  );
+  const { category, subcategory } = uiCategory(r.subcategory, r.subcategory_label);
+  // The rules fallback echoes the story as its "summary"; only show a real AI summary.
+  return { category, subcategory, confidence: r.confidence, reasons: r.source === "llm" && r.summary_en ? [r.summary_en] : [] };
 }
 
 const UPLOAD_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
@@ -355,7 +342,7 @@ export async function processEvidence(file: File, onProgress?: (p: number) => vo
   };
 
   let uploaded: EvidenceFile | null = null;
-  if (BASE && UPLOAD_TYPES.has(file.type)) {
+  if (UPLOAD_TYPES.has(file.type)) {
     const fd = new FormData();
     fd.append("file", file, file.name);
     const r = await http<{
@@ -384,18 +371,16 @@ export async function processEvidence(file: File, onProgress?: (p: number) => vo
 }
 
 export async function extractFromText(text: string): Promise<ExtractedEvidence> {
-  if (BASE && text.trim()) {
-    try {
-      const r = await http<{ fields: Record<string, unknown> | null; entities: ApiEntity[]; amounts: number[] }>(
-        "/ai/extract",
-        { method: "POST", body: JSON.stringify({ text: text.slice(0, 20000) }) },
-      );
-      return toExtracted(r, text);
-    } catch {
-      /* fall back to on-device extraction */
-    }
+  try {
+    const r = await http<{ fields: Record<string, unknown> | null; entities: ApiEntity[]; amounts: number[] }>(
+      "/ai/extract",
+      { method: "POST", body: JSON.stringify({ text: text.slice(0, 20000) }) },
+    );
+    return toExtracted(r, text);
+  } catch {
+    // The file is still attached with its hash; the citizen types the details instead.
+    return toExtracted({ fields: null, entities: [], amounts: [] }, text);
   }
-  return extractEvidence(text);
 }
 
 // ------------------------------------------------------------------ complaints (D1-D5)
@@ -414,52 +399,48 @@ const DISTRICT_PIN: Record<string, string> = {
 };
 
 export async function createComplaint(input: NewComplaintInput): Promise<Complaint> {
-  if (BASE) {
-    const entities = input.suspect.filter((e) => API_ENTITY_TYPES.has(e.type) && e.value.trim());
-    if (input.utr.trim()) entities.push({ type: "txn_id", value: input.utr.trim() });
-    // Bank and UTR have no field of their own yet; put them in the narrative so the officer sees them.
-    const extra = [input.bank && `Bank: ${input.bank}`, input.utr && `UTR: ${input.utr}`].filter(Boolean).join(". ");
-    const sub = TO_API[input.subcategory];
-    const typed = input.citizen.pincode?.trim();
-    const fallbackPin = DISTRICT_PIN[input.citizen.district];
-    const post = (pincode: string | undefined) => http<ApiComplaint>("/complaints", {
-      method: "POST",
-      body: JSON.stringify({
-        pincode,
-        narrative: extra ? `${input.story.trim()}\n\n${extra}.` : input.story.trim(),
-        language: input.language,
-        category: undefined,
-        subcategory: sub,
-        ai_confidence: input.ai_confidence,
-        category_overridden: false,
-        amount_lost: input.amount_lost,
-        transaction_at: input.txn_time ? new Date(input.txn_time).toISOString() : null,
-        entities,
-        evidence_ids: input.evidence.map((e) => e.server_id).filter((id): id is number => id != null),
-      }),
-    });
-    let a: ApiComplaint;
-    try {
-      a = await post(typed && /^[1-9]\d{5}$/.test(typed) ? typed : fallbackPin);
-    } catch (e) {
-      // A pincode outside the demo directory must not block the complaint: retry by district.
-      if (!(e instanceof Error && /pincode/i.test(e.message))) throw e;
-      a = await post(typed && typed !== fallbackPin ? fallbackPin : undefined).catch(() => post(undefined));
-    }
-    saveExtra(a.ack_no, { story: input.story, evidence: input.evidence, citizen: input.citizen, bank: input.bank, utr: input.utr });
-    // B2: Golden Hour cases ask the victim's bank to hold the money straight away (simulated).
-    if (a.golden_hour && input.bank) {
-      try {
-        await http(`/complaints/${a.id}/bank-hold`, { method: "POST", body: JSON.stringify({ victim_bank: input.bank }) });
-        return toComplaint(await http<ApiComplaint>(`/complaints/${a.id}`));
-      } catch {
-        /* the complaint is filed; the tracker still offers 1930 */
-      }
-    }
-    return toComplaint(a);
+  const entities = input.suspect.filter((e) => API_ENTITY_TYPES.has(e.type) && e.value.trim());
+  if (input.utr.trim()) entities.push({ type: "txn_id", value: input.utr.trim() });
+  // Bank and UTR have no field of their own yet; put them in the narrative so the officer sees them.
+  const extra = [input.bank && `Bank: ${input.bank}`, input.utr && `UTR: ${input.utr}`].filter(Boolean).join(". ");
+  const sub = TO_API[input.subcategory];
+  const typed = input.citizen.pincode?.trim();
+  const fallbackPin = DISTRICT_PIN[input.citizen.district];
+  const post = (pincode: string | undefined) => http<ApiComplaint>("/complaints", {
+    method: "POST",
+    body: JSON.stringify({
+      pincode,
+      narrative: extra ? `${input.story.trim()}\n\n${extra}.` : input.story.trim(),
+      language: input.language,
+      category: undefined,
+      subcategory: sub,
+      ai_confidence: input.ai_confidence,
+      category_overridden: false,
+      amount_lost: input.amount_lost,
+      transaction_at: input.txn_time ? new Date(input.txn_time).toISOString() : null,
+      entities,
+      evidence_ids: input.evidence.map((e) => e.server_id).filter((id): id is number => id != null),
+    }),
+  });
+  let a: ApiComplaint;
+  try {
+    a = await post(typed && /^[1-9]\d{5}$/.test(typed) ? typed : fallbackPin);
+  } catch (e) {
+    // A pincode outside the demo directory must not block the complaint: retry by district.
+    if (!(e instanceof Error && /pincode/i.test(e.message))) throw e;
+    a = await post(typed && typed !== fallbackPin ? fallbackPin : undefined).catch(() => post(undefined));
   }
-  await delay(700);
-  return store.createComplaintMock(input);
+  saveExtra(a.ack_no, { story: input.story, evidence: input.evidence, citizen: input.citizen, bank: input.bank, utr: input.utr });
+  // B2: Golden Hour cases ask the victim's bank to hold the money straight away (simulated).
+  if (a.golden_hour && input.bank) {
+    try {
+      await http(`/complaints/${a.id}/bank-hold`, { method: "POST", body: JSON.stringify({ victim_bank: input.bank }) });
+      return toComplaint(await http<ApiComplaint>(`/complaints/${a.id}`));
+    } catch {
+      /* the complaint is filed; the tracker still offers 1930 */
+    }
+  }
+  return toComplaint(a);
 }
 
 async function idFor(ack: string): Promise<number | null> {
@@ -468,81 +449,65 @@ async function idFor(ack: string): Promise<number | null> {
 }
 
 export async function getComplaint(ack: string): Promise<Complaint | null> {
-  if (BASE) {
-    try {
-      const id = await idFor(ack.trim().toUpperCase());
-      return id == null ? null : toComplaint(await http<ApiComplaint>(`/complaints/${id}`));
-    } catch {
-      return null;
-    }
+  try {
+    const id = await idFor(ack.trim().toUpperCase());
+    return id == null ? null : toComplaint(await http<ApiComplaint>(`/complaints/${id}`));
+  } catch {
+    return null;
   }
-  return store.getComplaintMock(ack);
 }
 
-export async function listMyComplaints(phone?: string): Promise<Complaint[]> {
-  // The API scopes the list to the signed-in citizen, so the phone filter is mock-only.
-  if (BASE) return (await http<ApiComplaint[]>("/complaints")).map(toComplaint);
-  return store.listComplaintsMock(phone);
+/** The API scopes the list to the signed-in citizen. */
+export async function listMyComplaints(): Promise<Complaint[]> {
+  return (await http<ApiComplaint[]>("/complaints")).map(toComplaint);
 }
 
 export async function requestEscalation(ack: string, reason: string): Promise<Complaint> {
-  if (BASE) {
-    const id = await idFor(ack);
-    if (id == null) throw new Error("Complaint not found");
-    return toComplaint(await http<ApiComplaint>(`/complaints/${id}/escalate`, { method: "POST", body: JSON.stringify({ reason }) }));
-  }
-  return store.requestEscalationMock(ack, reason);
+  const id = await idFor(ack);
+  if (id == null) throw new Error("Complaint not found");
+  return toComplaint(await http<ApiComplaint>(`/complaints/${id}/escalate`, { method: "POST", body: JSON.stringify({ reason }) }));
 }
 
 /** Rule 3: answer the officer's question; the paused SLA clock restarts with the time that was left. */
 export async function provideInfo(ack: string, note: string): Promise<Complaint> {
-  if (BASE) {
-    const id = await idFor(ack);
-    if (id == null) throw new Error("Complaint not found");
-    return toComplaint(await http<ApiComplaint>(`/complaints/${id}/info`, { method: "POST", body: JSON.stringify({ note }) }));
-  }
-  const c = store.getComplaintMock(ack);
-  if (!c) throw new Error("Complaint not found");
-  return c;
+  const id = await idFor(ack);
+  if (id == null) throw new Error("Complaint not found");
+  return toComplaint(await http<ApiComplaint>(`/complaints/${id}/info`, { method: "POST", body: JSON.stringify({ note }) }));
 }
 
 /** B3: asks 1930 to call back (simulated on the server). The API has no GET for it, so the device remembers it. */
 export async function requestCallback(ack: string): Promise<Complaint> {
-  if (BASE) {
-    const id = await idFor(ack);
-    if (id == null) throw new Error("Complaint not found");
-    const digits = (extras()[ack]?.citizen.phone ?? "").replace(/\D/g, "");
-    const phone = digits.length === 10 ? `+91${digits}` : digits.length >= 10 && digits.length <= 15 ? digits : undefined;
-    await http(`/complaints/${id}/callback`, { method: "POST", body: JSON.stringify({ phone }) });
-    saveExtra(ack, { callback: true });
-    const c = await getComplaint(ack);
-    if (!c) throw new Error("Complaint not found");
-    return c;
-  }
-  return store.requestCallbackMock(ack);
+  const id = await idFor(ack);
+  if (id == null) throw new Error("Complaint not found");
+  const digits = (extras()[ack]?.citizen.phone ?? "").replace(/\D/g, "");
+  const phone = digits.length === 10 ? `+91${digits}` : digits.length >= 10 && digits.length <= 15 ? digits : undefined;
+  await http(`/complaints/${id}/callback`, { method: "POST", body: JSON.stringify({ phone }) });
+  saveExtra(ack, { callback: true });
+  const c = await getComplaint(ack);
+  if (!c) throw new Error("Complaint not found");
+  return c;
 }
 
 export async function getNotifications(ack?: string): Promise<Notification[]> {
-  if (BASE) {
-    const id = ack ? await idFor(ack) : null;
-    const rows = await http<{ id: number; complaint_id: number | null; channel: string; message: string; created_at: string }[]>("/notifications");
-    const idToAck = new Map([...ackToId].map(([k, v]) => [v, k]));
-    return rows
-      .filter((n) => !ack || n.complaint_id === id)
-      .map((n) => ({
-        id: String(n.id),
-        at: utc(n.created_at),
-        channel: (["sms", "whatsapp", "email"].includes(n.channel) ? n.channel : "sms") as Notification["channel"],
-        ack_no: (n.complaint_id != null && idToAck.get(n.complaint_id)) || ack || "",
-        text: n.message,
-      }));
-  }
-  return store.getNotifications(ack);
+  const id = ack ? await idFor(ack) : null;
+  const rows = await http<{ id: number; complaint_id: number | null; channel: string; message: string; created_at: string }[]>("/notifications");
+  const idToAck = new Map([...ackToId].map(([k, v]) => [v, k]));
+  return rows
+    .filter((n) => !ack || n.complaint_id === id)
+    .map((n) => ({
+      id: String(n.id),
+      at: utc(n.created_at),
+      channel: (["sms", "whatsapp", "email"].includes(n.channel) ? n.channel : "sms") as Notification["channel"],
+      ack_no: (n.complaint_id != null && idToAck.get(n.complaint_id)) || ack || "",
+      text: n.message,
+    }));
 }
 
-/** Uses the server's rule when the data came from the API, the mock's otherwise. */
-export function canCitizenEscalate(c: Complaint): ReturnType<typeof store.canCitizenEscalate> {
-  if (c.server_can_escalate === undefined) return store.canCitizenEscalate(c);
+/** `code` maps to the i18n keys esc_closed / esc_top / esc_already / esc_wait. */
+export type EscalationBlock = "" | "closed" | "top" | "already" | "wait";
+
+/** The server decides (rule 6); `code` only picks the message to explain why not. */
+export function canCitizenEscalate(c: Complaint): { ok: boolean; reason: string; code: EscalationBlock } {
   if (c.server_can_escalate) return { ok: true, code: "", reason: "" };
   if (c.status === "closed") return { ok: false, code: "closed", reason: "" };
   if (c.level >= 4) return { ok: false, code: "top", reason: "" };
@@ -553,37 +518,30 @@ export function canCitizenEscalate(c: Complaint): ReturnType<typeof store.canCit
 // ------------------------------------------------------------------ scam checker (C1, C2)
 
 export async function scamCheck(input: string): Promise<ScamCheckResult> {
-  if (BASE) {
-    const r = await http<{
-      verdict: "safe" | "suspicious" | "reported_scam";
-      reasons: string[];
-      identifiers: { type: EntityType; value: string; verdict: "safe" | "suspicious" | "reported_scam"; report_count: number; reasons: string[] }[];
-    }>("/checker/check", { method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER });
-    const v = (x: string): Verdict => (x === "reported_scam" ? "reported" : (x as Verdict));
-    // Per-identifier reasons come back prefixed with "<value>: "; the rest are message-level signals.
-    const prefixed = (s: string) => r.identifiers.some((i) => s.startsWith(`${i.value}: `));
-    return {
-      verdict: v(r.verdict),
-      summary: "",
-      checks: r.identifiers.map((i) => ({ entity: { type: i.type, value: i.value }, verdict: v(i.verdict), reasons: i.reasons, report_count: i.report_count })),
-      message_signals: r.reasons.filter((s) => !prefixed(s) && !s.startsWith("Nothing matched")),
-    };
-  }
-  await delay(500);
-  return runScamCheck(input);
+  const r = await http<{
+    verdict: "safe" | "suspicious" | "reported_scam";
+    reasons: string[];
+    identifiers: { type: EntityType; value: string; verdict: "safe" | "suspicious" | "reported_scam"; report_count: number; reasons: string[] }[];
+  }>("/checker/check", { method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER });
+  const v = (x: string): Verdict => (x === "reported_scam" ? "reported" : (x as Verdict));
+  // Per-identifier reasons come back prefixed with "<value>: "; the rest are message-level signals.
+  const prefixed = (s: string) => r.identifiers.some((i) => s.startsWith(`${i.value}: `));
+  return {
+    verdict: v(r.verdict),
+    summary: "",
+    checks: r.identifiers.map((i) => ({ entity: { type: i.type, value: i.value }, verdict: v(i.verdict), reasons: i.reasons, report_count: i.report_count })),
+    message_signals: r.reasons.filter((s) => !prefixed(s) && !s.startsWith("Nothing matched")),
+  };
 }
 
 /** C4: adds a report to the suspect registry. Reporting the same identifier twice is not an error. */
 export async function reportSuspect(entity: Entity, note: string): Promise<void> {
-  if (BASE && API_ENTITY_TYPES.has(entity.type)) {
-    try {
-      await http("/checker/report", { method: "POST", body: JSON.stringify({ type: entity.type, value: entity.value, note: note || null }) });
-    } catch (e) {
-      if (!(e instanceof Error && /already reported/i.test(e.message))) throw e;
-    }
-    return;
+  if (!API_ENTITY_TYPES.has(entity.type)) throw new Error("This kind of identifier can't be reported.");
+  try {
+    await http("/checker/report", { method: "POST", body: JSON.stringify({ type: entity.type, value: entity.value, note: note || null }) });
+  } catch (e) {
+    if (!(e instanceof Error && /already reported/i.test(e.message))) throw e;
   }
-  reportSuspectLocal(entity);
 }
 
 // ------------------------------------------------------------------ feedback (D6)
@@ -594,19 +552,13 @@ export function getFeedback(ack: string): { rating: number; review: boolean } | 
 
 /** Rate a closed complaint (1-5). A rating of 2 or less sends the case for supervisor review. */
 export async function submitFeedback(ack: string, rating: number, comment: string): Promise<{ rating: number; review: boolean }> {
-  let review = rating <= 2;
-  if (BASE) {
-    const id = await idFor(ack);
-    if (id == null) throw new Error("Complaint not found");
-    const r = await http<{ rating: number; review_requested: boolean }>(`/complaints/${id}/feedback`, {
-      method: "POST",
-      body: JSON.stringify({ rating, comment: comment.trim() || null }),
-    });
-    review = r.review_requested;
-  } else {
-    await delay(400);
-  }
-  const fb = { rating, review };
+  const id = await idFor(ack);
+  if (id == null) throw new Error("Complaint not found");
+  const r = await http<{ rating: number; review_requested: boolean }>(`/complaints/${id}/feedback`, {
+    method: "POST",
+    body: JSON.stringify({ rating, comment: comment.trim() || null }),
+  });
+  const fb = { rating, review: r.review_requested };
   saveExtra(ack, { feedback: fb });
   return fb;
 }
@@ -621,34 +573,35 @@ export interface Trend {
 
 /** Scams reported most in the last 7 days, each with a prevention tip. */
 export async function getTrends(): Promise<Trend[]> {
-  if (BASE) {
-    const rows = await http<{ subcategory: string; label: string; count: number; prevention_tip: string }[]>("/public/trends");
-    return rows.map((r) => ({ label: uiCategory(r.subcategory, r.label).subcategory, count: r.count, tip: r.prevention_tip }));
-  }
-  // Mock: the scam types most reported nationally (NCRB / I4C), no live counts.
-  return [
-    "Fraud Call / Vishing (fake KYC, fake bank call)",
-    "UPI Related Frauds",
-    "Online Job Fraud",
-    "Investment / Trading Scam",
-    "Digital Arrest Scam",
-  ].map((label) => ({ label, count: null, tip: PREVENTION_TIPS[label][0] }));
+  const rows = await http<{ subcategory: string; label: string; count: number; prevention_tip: string }[]>("/public/trends");
+  return rows.map((r) => ({ label: uiCategory(r.subcategory, r.label).subcategory, count: r.count, tip: r.prevention_tip }));
 }
 
 // ------------------------------------------------------------------ demo mode
 
-export const getDemo = store.getDemo;
+const DEMO_KEY = "cs_demo_v1";
 
-/** Saves the setting locally and, with the back end, switches the server's demo clock too. */
-export function setDemo(d: DemoSettings) {
-  store.setDemo(d);
-  if (BASE) {
-    http("/admin/demo-mode", {
-      method: "PUT",
-      as: DEMO_ADMIN,
-      body: JSON.stringify({ enabled: d.enabled, seconds_per_hour: d.secondsPerHour }),
-    }).catch(() => undefined);
+/** The footer's demo-mode switch, remembered on this device. */
+export function getDemo(): DemoSettings {
+  if (typeof window === "undefined") return DEFAULT_DEMO;
+  try {
+    const v = localStorage.getItem(DEMO_KEY);
+    return v ? (JSON.parse(v) as DemoSettings) : DEFAULT_DEMO;
+  } catch {
+    return DEFAULT_DEMO;
   }
 }
 
-export { seedDemoCase, resetMock } from "./mock/store";
+/** Saves the setting on this device and switches the server's demo clock. */
+export function setDemo(d: DemoSettings) {
+  try {
+    localStorage.setItem(DEMO_KEY, JSON.stringify(d));
+  } catch {
+    /* storage blocked */
+  }
+  http("/admin/demo-mode", {
+    method: "PUT",
+    as: DEMO_ADMIN,
+    body: JSON.stringify({ enabled: d.enabled, seconds_per_hour: d.secondsPerHour }),
+  }).catch(() => undefined);
+}

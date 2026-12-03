@@ -4,7 +4,7 @@
 
 import { staffHeaders } from "./session";
 
-export const BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+export const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 export type Role = "io" | "sho" | "sp" | "state_nodal" | "i4c_admin" | "bank";
 

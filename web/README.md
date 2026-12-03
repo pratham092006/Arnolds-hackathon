@@ -8,7 +8,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-With no `NEXT_PUBLIC_API_URL` set, the citizen app runs on an in-browser mock (classifier, extraction, escalation engine), so it works before the API is ready. Set `NEXT_PUBLIC_API_URL=http://localhost:8000` in `web/.env.local` to use the FastAPI back end.
+The app needs the FastAPI back end running (see `api/`). It calls `NEXT_PUBLIC_API_URL`, or `http://localhost:8000` when that is unset; put it in `web/.env.local` to point elsewhere. There is no offline mock.
 
 ## Folder ownership (to avoid merge conflicts)
 
@@ -57,6 +57,15 @@ The IDs depend on seed order; check with `select id, name from users`. `src/citi
 
 **Still kept on the device:** the narrative, bank and UTR in the citizen view (the API's citizen view doesn't return them; bank and UTR are appended to the narrative, UTR is also sent as a `txn_id` entity), whether a call-back was booked, and the citizen's own rating (no GET for either).
 
+## Officer console
+
+`/officer` (queue), `/officer/case/{id}` (case view and actions),
+`/officer/escalations` (supervisors), `/bank` (simulated fraud desk), and `/dashboard`
+(public statistics). Incoming links to `/officer/cases/{id}` redirect to the canonical
+case page. These routes share the authenticated staff layout; duplicate officer route
+groups were consolidated during the merge. Demo mode includes all seeded investigating
+officers so the persona picker can follow the station chosen by citizen routing.
+
 ## Staff authentication
 
 Staff screens read `/auth/config` from the API before making private requests.
@@ -78,6 +87,7 @@ the included Compose stack intentionally stays in local demo-auth mode.
 
 Run `npm test` for authentication-header and out-of-order-response regressions
 (Node 22.18+ supports the TypeScript test imports).
+
 
 ## Demo mode
 

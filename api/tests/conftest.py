@@ -27,6 +27,10 @@ settings.anthropic_api_key = None
 settings.supabase_jwt_secret = None
 settings.run_scheduler = False
 settings.rate_limit_enabled = True
+# Never send real email from tests, whatever api/.env says.
+settings.smtp_user = None
+settings.smtp_password = None
+settings.l2_alert_email = None
 
 T0 = datetime(2026, 12, 3, 10, 0, 0)
 

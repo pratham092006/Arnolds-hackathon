@@ -10,7 +10,10 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.clock import policy_days
+from app import mailer
+from app.ai.taxonomy import LABELS
+from app.clock import policy_days, runtime
+from app.config import settings
 from app.domain import sla
 from app.domain.notify import notify
 from app.domain.routing import in_jurisdiction, owner_label, resolve_owner
@@ -86,6 +89,9 @@ def _add_contributor(db: Session, c: Complaint, user_id: int | None) -> None:
     )
     if not exists:
         db.add(ComplaintContributor(complaint_id=c.id, user_id=user_id))
+        # Sessions don't autoflush: flush so a second call in the same transaction (e.g. the
+        # owner is also the supervisor reassigning) sees this row instead of violating UNIQUE.
+        db.flush()
 
 
 def is_contributor(db: Session, c: Complaint, user_id: int) -> bool:
@@ -329,7 +335,39 @@ def escalate(
            f"Reason: {reason}", c.id)
     notify(db, c.owner_id, f"ESCALATED to you: {c.ack_no} ({c.subcategory}). {reason}",
            c.id, channel="inapp")
+    if c.level == Level.L2_DISTRICT_SP:
+        _email_l2_alert(db, c, reason, now)
     return True
+
+
+def _email_l2_alert(db: Session, c: Complaint, reason: str, now: datetime) -> None:
+    """Real email when a case reaches the District SP (L2). No citizen PII leaves the system."""
+    to = settings.l2_alert_email
+    if not to:
+        return
+    owner = db.get(User, c.owner_id) if c.owner_id else None
+    left = ""
+    if c.sla_due_at is not None:
+        mins = max(0, int((c.sla_due_at - now).total_seconds() // 60))
+        left = f"{mins // 60} h {mins % 60} min" if not runtime.demo_mode else f"{mins} SLA-min (demo)"
+    gh = "YES - money may still be recoverable" if c.golden_hour else "no"
+    subject = f"[Cyber Suraksha] L2 escalation: {c.ack_no}{' - GOLDEN HOUR' if c.golden_hour else ''}"
+    body = "\n".join([
+        f"Complaint {c.ack_no} has been escalated to District SP Cyber (L2).",
+        "",
+        f"Reason:        {reason}",
+        f"Now owned by:  {owner.name if owner else 'unassigned'}",
+        f"Crime type:    {LABELS.get(c.subcategory, c.subcategory)}",
+        f"Amount lost:   Rs {c.amount_lost:,.0f}",
+        f"Golden Hour:   {gh}",
+        f"Time to act:   {left or 'n/a'}",
+        "",
+        f"Open the case: {settings.web_base_url.rstrip('/')}/officer/cases/{c.id}",
+        "",
+        "Citizen details are only visible in the officer console.",
+        "Cyber Suraksha 2.0 (hackathon demo, not an official government service)",
+    ])
+    mailer.queue_email(db, to, subject, body)
 
 
 def _notify_supervisor(db: Session, c: Complaint, message: str) -> None:
