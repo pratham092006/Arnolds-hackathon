@@ -118,6 +118,7 @@ class ComplaintContributor(Base):
 class Evidence(Base):
     __tablename__ = "evidence"
     id: Mapped[int] = mapped_column(primary_key=True)
+    uploaded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     complaint_id: Mapped[int | None] = mapped_column(ForeignKey("complaints.id"), index=True)
     file_url: Mapped[str] = mapped_column(String(500))
     file_name: Mapped[str | None] = mapped_column(String(255))
@@ -201,4 +202,37 @@ class Notification(Base):
     channel: Mapped[str] = mapped_column(String(16), default="sms")
     message: Mapped[str] = mapped_column(Text)
     read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class BankHoldRequest(Base):
+    __tablename__ = "bank_hold_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    complaint_id: Mapped[int] = mapped_column(ForeignKey("complaints.id"), unique=True)
+    victim_bank: Mapped[str] = mapped_column(String(120))
+    amount: Mapped[float] = mapped_column(Float)
+    utr: Mapped[str | None] = mapped_column(String(100))
+    suspect_identifier: Mapped[str | None] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(20), default="sent")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class CallbackRequest(Base):
+    __tablename__ = "callback_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    complaint_id: Mapped[int] = mapped_column(ForeignKey("complaints.id"))
+    phone: Mapped[str] = mapped_column(String(20))
+    preferred_time: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class SuspectReport(Base):
+    __tablename__ = "suspect_reports"
+    __table_args__ = (UniqueConstraint("user_id", "type", "value"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    type: Mapped[str] = mapped_column(String(16))
+    value: Mapped[str] = mapped_column(String(255))
+    note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

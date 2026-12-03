@@ -82,6 +82,8 @@ class ExtractResponse(BaseModel):
 
 
 class ComplaintCreate(BaseModel):
+    pincode: str | None = Field(None, pattern=r"^[1-9][0-9]{5}$")
+    district_id: int | None = Field(None, gt=0)
     narrative: str = Field(min_length=10, max_length=8000)
     language: str = "en"
     # If the citizen accepted or overrode the AI suggestion, send it; otherwise the API classifies.
@@ -126,6 +128,7 @@ class SlaOut(BaseModel):
 
 
 class ComplaintOut(BaseModel):
+    bank_hold: dict | None = None
     id: int
     ack_no: str
     status: Status

@@ -10,7 +10,7 @@ from app.auth import mask_account, mask_phone
 from app.domain import cases, sla
 from app.domain.routing import owner_label
 from app.enums import LEVEL_LABEL, ActionCode, EntityType, Level, Status
-from app.models import CaseEvent, Complaint, ComplaintContributor, User
+from app.models import BankHoldRequest, CaseEvent, Complaint, ComplaintContributor, User
 from app.schemas import (
     CaseEventOut,
     ComplaintOut,
@@ -101,9 +101,12 @@ def can_request_escalation(c: Complaint, now: datetime) -> bool:
 
 
 def complaint_out(db: Session, c: Complaint, now: datetime, citizen_view: bool = True):
+    hold = db.scalar(select(BankHoldRequest).where(BankHoldRequest.complaint_id == c.id))
     events = list(c.events)
     visible = [e for e in events if not (citizen_view and e.action_code in HIDDEN_FROM_CITIZEN)]
     return dict(
+        bank_hold={"id": hold.id, "status": hold.status, "victim_bank": hold.victim_bank,
+                   "amount": hold.amount, "simulated": True} if hold else None,
         id=c.id, ack_no=c.ack_no, status=c.status, category=c.category,
         subcategory=c.subcategory, category_label=LABELS.get(c.category, c.category),
         subcategory_label=LABELS.get(c.subcategory, c.subcategory),
