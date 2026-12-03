@@ -57,6 +57,10 @@ The IDs depend on seed order; check with `select id, name from users`. `src/citi
 
 **Still kept on the device:** the narrative, bank and UTR in the citizen view (the API's citizen view doesn't return them; bank and UTR are appended to the narrative, UTR is also sent as a `txn_id` entity), whether a call-back was booked, and the citizen's own rating (no GET for either).
 
+## Officer console
+
+`/officer` (queue, E1), `/officer/cases/{id}` (case view and actions, E2), `/officer/escalations` (supervisors, E3) and `/bank` (simulated fraud desk, B2). It needs the API (no mock). Sign in by picking a seeded persona; the persona's user ID goes in `X-Demo-User`.
+
 ## Demo mode
 
 Use the footer toggle. It shrinks SLA hours to seconds, so judges can watch a Golden Hour case climb L0 → L1 → L2 live.

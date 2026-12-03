@@ -2,9 +2,9 @@
 
 About **6 minutes**. Two people:
 - **Presenter**: drives the citizen app and talks.
-- **Operator**: plays the officer and the bank from a terminal, on cue.
+- **Operator**: plays the officer and the bank in the **officer console** (a second browser window at http://localhost:3000/officer), on cue.
 
-If Member 3's officer screens are ready, the operator uses those instead of the terminal commands.
+The terminal commands (`docs/demo/officer.sh`) are the backup if the console misbehaves.
 
 All timings below were measured in a rehearsal on the real API with demo mode at **20 s per SLA hour**.
 
@@ -34,7 +34,19 @@ cd ~/arnolds-hackathon/web
 npm run build && npm start
 ```
 
-**Terminal 3: operator.** Stay in the repo root and check the helper works:
+**Optional: real email when a case reaches L2.** Add these to `api/.env` before starting the API:
+```
+SMTP_USER=<the Gmail address that sends>
+SMTP_PASSWORD=<a Google app password: Google Account > Security > App passwords>
+L2_ALERT_EMAIL=<the inbox that receives L2 alerts>
+```
+Put the receiving inbox's Gmail app on screen or on a phone. Never type the app password into chat or commit it.
+
+**Officer console (operator's window).** Open http://localhost:3000/officer in a **second** browser window and sign in as **SBI Fraud Desk** for now. Personas:
+- SP Nashik (L2) and the bank desk are in the main list.
+- Every investigating officer is under "All investigating officers".
+
+**Terminal 3: backup helper.** Stay in the repo root and check it works:
 ```bash
 cd ~/arnolds-hackathon
 bash docs/demo/officer.sh who
@@ -92,17 +104,18 @@ The tracker opens. **Start talking immediately: the clock is already running.**
 2. **~20 s after filing:** it escalates to **Station in-charge (SHO)**.
    **Say:** "Nobody acted, so the system escalated it automatically. The citizen gets an SMS, and the miss is recorded against that officer."
 3. **~40 s after filing:** it escalates to **District SP Cyber**. Scroll to the timeline and the SMS updates.
-4. **Operator, now:**
-   ```bash
-   bash docs/demo/officer.sh bank-received
-   bash docs/demo/officer.sh bank-hold
-   ```
+   If email is set up, the L2 alert arrives in the inbox now.
+   **Say:** "The District SP just got an email: Golden Hour case, ₹40,000, who missed the deadline, and a link straight to the case. No citizen data leaves the system."
+4. **Operator (bank desk window):** on the hold request, click **Mark received**, then **Funds on hold**.
+   Backup: `bash docs/demo/officer.sh bank-received` then `bash docs/demo/officer.sh bank-hold`.
    Within 5 s the tracker shows **Amount on hold**, in green.
    **Say:** "The money is frozen inside the golden hour."
-5. **Operator:**
-   ```bash
-   bash docs/demo/officer.sh ack
-   ```
+5. **Operator:** sign out (top right), sign in as **SP Nashik**, then show the judges the console:
+   - **Escalations:** the case is listed, and the officers who missed their deadlines are shown in red.
+   - Open the case. It shows the citizen's account, evidence with SHA-256 and the full history.
+   - Choose **Acknowledge**, write a note, **Submit action**.
+
+   Backup: `bash docs/demo/officer.sh ack`.
    This must happen **before ~80 s**, or the case also climbs to the State Nodal officer. The SP's acknowledgement resets the clock.
 
 ## Act 4: Scam checker (40 s)
@@ -115,17 +128,13 @@ The tracker opens. **Start talking immediately: the clock is already running.**
 ## Act 5: Two-way loop and feedback (60 s)
 
 1. Go to **Track**, tap the case.
-2. **Operator:**
-   ```bash
-   bash docs/demo/officer.sh info
-   ```
+2. **Operator (as SP Nashik, on the case page):** choose **Ask citizen for info**, note `Please share the caller's number and a screenshot of the SMS.`, **Submit action**.
+   Backup: `bash docs/demo/officer.sh info`.
    An orange card appears: "The officer needs more information from you".
    **Say:** "The clock pauses while we wait for the citizen, so officers aren't penalised for that."
 3. Type a short reply, e.g. `Caller number was 9876501234.` Tap **Send reply**. The card disappears and the timer resumes.
-4. **Operator:**
-   ```bash
-   bash docs/demo/officer.sh close
-   ```
+4. **Operator:** choose **Action taken** (note: `Suspect account frozen; money held by the bank.`) and submit, then **Close case** (note: `Resolved. Refund process started with your bank.`) and submit.
+   Backup: `bash docs/demo/officer.sh close`.
    The tracker shows "Closed" and the rating card.
 5. Tap **2 stars**, then **Send feedback**. It says "A senior officer has been asked to review how your case was handled."
    **Say:** "Bad experiences go up the chain automatically."
@@ -148,6 +157,7 @@ The tracker opens. **Start talking immediately: the clock is already running.**
 |---|---|
 | The API crashed | Restart terminal 1. The citizen app keeps working; the data comes back on reload. |
 | Escalation doesn't move | Demo mode was turned on *after* filing. File a new complaint. |
+| The console says "Could not reach the API" | Check terminal 1. Restart the API if needed, then click **Refresh** on the case. |
 | `officer.sh` returns HTTP 409 | The action isn't allowed in the current state (e.g. closing twice). Move on. |
 | The bank commands say "No bank hold" | The case wasn't Golden Hour or no bank was picked. Skip that beat. |
 | Screenshot text isn't read | No internet for the OCR engine. The file still uploads with its SHA-256. Say "OCR runs on the phone". |
