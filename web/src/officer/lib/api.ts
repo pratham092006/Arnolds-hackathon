@@ -48,7 +48,12 @@ export interface QueueItem {
   sla: Sla;
   citizen_phone_masked: string | null;
   created_at: string;
+  owner_id: number | null;
+  owner_name: string | null;
+  mine: boolean;
 }
+
+export type QueueScope = "area" | "mine";
 
 export interface CaseEvent {
   id: number;
@@ -203,7 +208,7 @@ export async function http<T>(path: string, as: number | null, init?: RequestIni
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  queue: (as: number) => http<QueueItem[]>("/officer/queue", as),
+  queue: (as: number, scope: QueueScope = "area") => http<QueueItem[]>(`/officer/queue?scope=${scope}`, as),
   case: (as: number, id: number) => http<OfficerCase>(`/officer/cases/${id}`, as),
   act: (as: number, id: number, action_code: string, note: string) =>
     http<OfficerCase>(`/officer/cases/${id}/actions`, as, post({ action_code, note })),
