@@ -88,6 +88,9 @@ def file_complaint(db, world, now=T0, amount=40000.0, transaction_at=None, **kw)
 @pytest.fixture
 def client(db, world):
     from app.main import app
+    from app.rate_limit import limiter
+
+    limiter.events.clear()
 
     def _get_db():
         yield db

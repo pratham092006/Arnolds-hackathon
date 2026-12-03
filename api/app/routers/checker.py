@@ -10,9 +10,12 @@ from app.ai import extractor
 from app.db import get_db
 from app.enums import EntityType, Verdict
 from app.models import Entity, Suspect
+from app.rate_limit import checker_limit
 from app.schemas import CheckRequest, CheckResponse, IdentifierVerdict
 
-router = APIRouter(prefix="/checker", tags=["scam-checker"])
+router = APIRouter(prefix="/checker", tags=["scam-checker"], dependencies=[Depends(checker_limit)])
+
+MIN_REPORTS_FOR_SCAM = 3
 
 # Message-level red flags (plain-language reasons shown to the user).
 RED_FLAGS: list[tuple[str, str]] = [
@@ -65,7 +68,9 @@ def check(body: CheckRequest, db: Session = Depends(get_db)):
         if etype == EntityType.URL:
             reasons += url_reasons(value)
 
-        if reports or complaints:
+        # A complaint is a filed police record; registry reports are unverified, so one or two
+        # (possibly malicious) reports only make an identifier "suspicious".
+        if complaints or reports >= MIN_REPORTS_FOR_SCAM:
             verdict = Verdict.REPORTED_SCAM
         elif reasons:
             verdict = Verdict.SUSPICIOUS

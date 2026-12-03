@@ -3,9 +3,10 @@ from starlette.concurrency import run_in_threadpool
 
 from app.ai import classifier, extractor
 from app.auth import current_user
+from app.rate_limit import ai_limit
 from app.schemas import ClassifyRequest, ClassifyResponse, ExtractRequest, ExtractResponse
 
-router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(current_user), Depends(ai_limit)])
 
 
 @router.post("/classify", response_model=ClassifyResponse)
