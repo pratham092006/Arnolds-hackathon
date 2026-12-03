@@ -28,23 +28,32 @@ Rules:
 - **Dependencies:** one person adds packages at a time and pushes `package.json` + `package-lock.json` immediately. If the lockfile conflicts, take either side and run `npm install` again.
 - **Branches:** one branch per feature ID, e.g. `feat/A1-intake`. Pull `main` before starting, and merge small branches often.
 
-## API contract expected by the citizen app
+## Connecting to the API (Joshua's FastAPI back end)
 
-`src/citizen/lib/api.ts` calls these endpoints when `NEXT_PUBLIC_API_URL` is set. Request and response shapes are in `src/citizen/lib/types.ts`.
+```bash
+# terminal 1 (api/)
+uv sync && uv run python -m app.seed
+CORS_ORIGINS=http://localhost:3000 uv run uvicorn app.main:app --reload
+# terminal 2 (web/): put these in web/.env.local
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_DEMO_USER_ID=36    # seeded citizen "Demo Ramesh" (sent as X-Demo-User)
+NEXT_PUBLIC_DEMO_ADMIN_ID=34   # seeded "Demo I4C Admin", used by the footer demo-mode toggle
+```
 
-| Method | Path | Body → Response |
-|---|---|---|
-| POST | `/ai/classify` | `{story, language}` → `Classification` |
-| POST | `/ai/extract` | `{text}` → `ExtractedEvidence` |
-| POST | `/evidence` | multipart `file`, `sha256` → `EvidenceFile` |
-| POST | `/complaints` | `NewComplaintInput` → `Complaint` |
-| GET | `/complaints/{ack_no}` | → `Complaint` |
-| GET | `/complaints?phone=` | → `Complaint[]` |
-| POST | `/complaints/{ack_no}/escalate` | `{reason}` → `Complaint` |
-| POST | `/complaints/{ack_no}/callback` | → `Complaint` |
-| GET | `/notifications?ack_no=` | → `Notification[]` |
-| POST | `/scam-check` | `{input}` → `ScamCheckResult` |
-| POST | `/suspects/report` | `{type, value, note}` → `{}` |
+The IDs depend on seed order; check with `select id, name from users`. `src/citizen/lib/api.ts` adapts the API shapes (`api/openapi.json`) to the UI types in `src/citizen/lib/types.ts`:
+
+| UI call | API |
+|---|---|
+| classify | `POST /ai/classify {text}` (taxonomy keys mapped to UI categories) |
+| evidence + extraction | OCR + SHA-256 on the device, then `POST /ai/extract {text}` |
+| file complaint | `POST /complaints` |
+| track by ack number | `GET /complaints` (ack → id), then `GET /complaints/{id}` |
+| request escalation | `POST /complaints/{id}/escalate {reason}`; button state from `can_request_escalation` |
+| SMS inbox | `GET /notifications` filtered by complaint |
+| scam checker | `POST /checker/check {text}` |
+| demo mode toggle | `PUT /admin/demo-mode` as the admin user |
+
+**Not in the API yet (kept on the device for now):** evidence file upload (`evidence_ids` is sent empty), 1930 call-back request, Report Suspect, and the narrative/bank/UTR in the citizen view (bank and UTR are appended to the narrative, UTR is also sent as a `txn_id` entity).
 
 ## Demo mode
 

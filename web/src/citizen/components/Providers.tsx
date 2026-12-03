@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { CONTENT, DICT, LANGS, format, type Lang, type TKey } from "@/citizen/lib/i18n";
 import { DEFAULT_DEMO, type DemoSettings } from "@/citizen/lib/sla";
-import { getDemo, setDemo as persistDemo } from "@/citizen/lib/mock/store";
+import { getDemo, setDemo as persistDemo } from "@/citizen/lib/api";
 
 interface Prefs {
   lang: Lang;

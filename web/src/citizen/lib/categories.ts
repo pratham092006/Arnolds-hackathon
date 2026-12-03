@@ -13,6 +13,9 @@ export const CATEGORIES: Record<string, string[]> = {
     "Online Job Fraud",
     "Loan App Fraud",
     "Digital Arrest Scam",
+    "E-commerce / Online Shopping Fraud",
+    "Lottery / Gift Scam",
+    "SIM Swap / OTP Fraud",
   ],
   "Women / Child Related Crime": [
     "Sextortion",
@@ -28,6 +31,7 @@ export const CATEGORIES: Record<string, string[]> = {
     "Email Hacking",
     "Ransomware",
     "Unauthorised Access / Data Breach",
+    "Malicious App / Malware",
   ],
   "Cryptocurrency Crime": ["Cryptocurrency Fraud"],
   "Any Other Cyber Crime": ["Other"],
