@@ -1,10 +1,25 @@
 {
+  "id": "/",
   "name": "Cyber Suraksha 2.0",
   "short_name": "Cyber Suraksha",
   "description": "Report cyber crime in under 5 minutes, check scams, and track your complaint.",
-  "start_url": "/",
+  "lang": "en-IN",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f6f8fc",
   "theme_color": "#0f2b57",
-  "icons": [{ "src": "/favicon.ico", "sizes": "48x48", "type": "image/x-icon" }]
+  "categories": ["government", "utilities", "security"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "I lost money", "short_name": "Lost money", "url": "/report?lost=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Check a scam", "short_name": "Scam check", "url": "/check", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Track my complaint", "short_name": "Track", "url": "/track", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
 }
