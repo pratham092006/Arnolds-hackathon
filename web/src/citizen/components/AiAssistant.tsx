@@ -3,6 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { Loader2, MessageCircle, Send, Sparkles } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
+import { VoiceButton } from "@/citizen/components/VoiceButton";
+import { LANGS } from "@/citizen/lib/i18n";
 import { askAssistant } from "@/citizen/lib/api";
 import type { AiCheck, ChatTurn } from "@/citizen/lib/types";
 import type { TKey } from "@/citizen/lib/i18n";
@@ -40,7 +42,8 @@ function ModelNote({ model }: { model: string }) {
 
 /** C1: the AI's read of a checked message, next steps, and a follow-up chat. */
 export function AiAssistant({ ai, message }: { ai: AiCheck; message: string }) {
-  const { t } = useApp();
+  const { t, prefs } = useApp();
+  const speechLang = LANGS.find((l) => l.code === prefs.lang)?.speech ?? "en-IN";
   const [situation, setSituation] = useState<Situation>("nothing");
   const [chat, setChat] = useState<ChatTurn[]>([]);
   const [question, setQuestion] = useState("");
@@ -180,6 +183,13 @@ export function AiAssistant({ ai, message }: { ai: AiCheck; message: string }) {
             <Send size={16} /> {t("ask_btn")}
           </button>
         </form>
+        <div className="mt-2">
+          <VoiceButton
+            defaultLang={speechLang}
+            listeningLabel={t("listening")}
+            onText={(txt) => setQuestion((q) => (q ? `${q} ${txt}` : txt).slice(0, 500))}
+          />
+        </div>
         {chatModel && chatModel !== ai.model && <div className="mt-2"><ModelNote model={chatModel} /></div>}
       </div>
     </div>

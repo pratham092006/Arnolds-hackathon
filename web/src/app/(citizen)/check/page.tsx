@@ -7,6 +7,8 @@ import { useApp } from "@/citizen/components/Providers";
 import { processEvidence, reportSuspect, scamCheck } from "@/citizen/lib/api";
 import { entityKey } from "@/citizen/components/EntityEditor";
 import { AiAssistant } from "@/citizen/components/AiAssistant";
+import { VoiceButton } from "@/citizen/components/VoiceButton";
+import { LANGS } from "@/citizen/lib/i18n";
 import type { Entity, ScamCheckResult, Verdict } from "@/citizen/lib/types";
 import type { TKey } from "@/citizen/lib/i18n";
 
@@ -48,7 +50,8 @@ const PILL: Record<Verdict, string> = {
 };
 
 export default function CheckPage() {
-  const { t, tx } = useApp();
+  const { t, tx, prefs } = useApp();
+  const speechLang = LANGS.find((l) => l.code === prefs.lang)?.speech ?? "en-IN";
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [ocr, setOcr] = useState<number | null>(null);
@@ -121,7 +124,14 @@ export default function CheckPage() {
             </button>
           ))}
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 justify-end">
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-end">
+          <div className="sm:mr-auto">
+            <VoiceButton
+              defaultLang={speechLang}
+              listeningLabel={t("listening")}
+              onText={(txt) => setInput((p) => (p ? `${p} ${txt}` : txt))}
+            />
+          </div>
           <button
             onClick={() => fileRef.current?.click()}
             disabled={ocr !== null}
