@@ -32,6 +32,7 @@ interface Draft {
   phone: string;
   state: string;
   district: string;
+  pincode: string;
 }
 
 const EMPTY: Draft = {
@@ -50,6 +51,7 @@ const EMPTY: Draft = {
   phone: "",
   state: "Maharashtra",
   district: "Nashik",
+  pincode: "",
 };
 
 const DRAFT_KEY = "cs_draft_v1";
@@ -205,7 +207,7 @@ export function ReportFlow() {
         utr: d.utr,
         suspect: d.suspect.filter((s) => s.value.trim()),
         evidence: d.evidence,
-        citizen: { name: d.name, phone: d.phone, state: d.state, district: d.district },
+        citizen: { name: d.name, phone: d.phone, state: d.state, district: d.district, pincode: d.pincode },
       });
       try {
         localStorage.removeItem(DRAFT_KEY);
@@ -531,6 +533,19 @@ export function ReportFlow() {
                     <option key={s}>{s}</option>
                   ))}
                 </select>
+              </label>
+              <label className="block">
+                <span className="text-sm font-medium">{t("pincode")}</span>
+                <input
+                  value={d.pincode ?? ""}
+                  onChange={(e) => patch({ pincode: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  pattern="[1-9][0-9]{5}"
+                  placeholder="422001"
+                  className={`${input} mt-1`}
+                />
+                <span className="mt-1 block text-xs text-slate-500">{t("pincode_hint")}</span>
               </label>
             </div>
             <p className="text-xs text-slate-500">{t("otp_note")}</p>

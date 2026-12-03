@@ -271,6 +271,10 @@ function toComplaint(a: ApiComplaint): Complaint {
       .map((e) => e.from_level as Level),
     server_id: a.id,
     server_can_escalate: a.can_request_escalation,
+    info_request:
+      a.status === "info_requested"
+        ? [...a.events].reverse().find((e) => e.action_code === "info_requested")?.note?.trim() || EVENT_MAP.info_requested.note
+        : null,
   };
 }
 
@@ -398,6 +402,17 @@ export async function extractFromText(text: string): Promise<ExtractedEvidence> 
 
 const API_ENTITY_TYPES = new Set(["upi", "phone", "url", "account", "txn_id", "email"]);
 
+// The API routes a complaint to a station by pincode (demo directory: api/data/pincodes.csv).
+// When the citizen gives none, the district they picked stands in for it.
+const DISTRICT_PIN: Record<string, string> = {
+  Nashik: "422001",
+  Mumbai: "400001",
+  "Bengaluru Urban": "560001",
+  Mysuru: "570001",
+  "New Delhi": "110001",
+  "South Delhi": "110017",
+};
+
 export async function createComplaint(input: NewComplaintInput): Promise<Complaint> {
   if (BASE) {
     const entities = input.suspect.filter((e) => API_ENTITY_TYPES.has(e.type) && e.value.trim());
@@ -405,9 +420,12 @@ export async function createComplaint(input: NewComplaintInput): Promise<Complai
     // Bank and UTR have no field of their own yet; put them in the narrative so the officer sees them.
     const extra = [input.bank && `Bank: ${input.bank}`, input.utr && `UTR: ${input.utr}`].filter(Boolean).join(". ");
     const sub = TO_API[input.subcategory];
-    const a = await http<ApiComplaint>("/complaints", {
+    const typed = input.citizen.pincode?.trim();
+    const fallbackPin = DISTRICT_PIN[input.citizen.district];
+    const post = (pincode: string | undefined) => http<ApiComplaint>("/complaints", {
       method: "POST",
       body: JSON.stringify({
+        pincode,
         narrative: extra ? `${input.story.trim()}\n\n${extra}.` : input.story.trim(),
         language: input.language,
         category: undefined,
@@ -420,6 +438,14 @@ export async function createComplaint(input: NewComplaintInput): Promise<Complai
         evidence_ids: input.evidence.map((e) => e.server_id).filter((id): id is number => id != null),
       }),
     });
+    let a: ApiComplaint;
+    try {
+      a = await post(typed && /^[1-9]\d{5}$/.test(typed) ? typed : fallbackPin);
+    } catch (e) {
+      // A pincode outside the demo directory must not block the complaint: retry by district.
+      if (!(e instanceof Error && /pincode/i.test(e.message))) throw e;
+      a = await post(typed && typed !== fallbackPin ? fallbackPin : undefined).catch(() => post(undefined));
+    }
     saveExtra(a.ack_no, { story: input.story, evidence: input.evidence, citizen: input.citizen, bank: input.bank, utr: input.utr });
     // B2: Golden Hour cases ask the victim's bank to hold the money straight away (simulated).
     if (a.golden_hour && input.bank) {
@@ -466,6 +492,18 @@ export async function requestEscalation(ack: string, reason: string): Promise<Co
     return toComplaint(await http<ApiComplaint>(`/complaints/${id}/escalate`, { method: "POST", body: JSON.stringify({ reason }) }));
   }
   return store.requestEscalationMock(ack, reason);
+}
+
+/** Rule 3: answer the officer's question; the paused SLA clock restarts with the time that was left. */
+export async function provideInfo(ack: string, note: string): Promise<Complaint> {
+  if (BASE) {
+    const id = await idFor(ack);
+    if (id == null) throw new Error("Complaint not found");
+    return toComplaint(await http<ApiComplaint>(`/complaints/${id}/info`, { method: "POST", body: JSON.stringify({ note }) }));
+  }
+  const c = store.getComplaintMock(ack);
+  if (!c) throw new Error("Complaint not found");
+  return c;
 }
 
 /** B3: asks 1930 to call back (simulated on the server). The API has no GET for it, so the device remembers it. */
