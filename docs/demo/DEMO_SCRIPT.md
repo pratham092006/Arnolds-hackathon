@@ -139,13 +139,15 @@ The tracker opens. **Start talking immediately: the clock is already running.**
 5. Tap **2 stars**, then **Send feedback**. It says "A senior officer has been asked to review how your case was handled."
    **Say:** "Bad experiences go up the chain automatically."
 
-## Act 6: Built for every Indian (30 s)
+## Act 6: Built for every Indian (45 s)
 
 1. Tap the accessibility icon (top right): turn on **Large text** and **High contrast**, then turn them off.
    **Say:** "Zero automated accessibility violations in English and Hindi."
 2. Tap the logo to go **Home**. In DevTools, open the **Network** tab, choose **Offline**, and reload. The app still opens, and so do the Report and Scam Checker pages (filing and checking need the connection back).
    **Say:** "It installs like an app and works on weak connections. The 1930 button always works."
    Switch back to **No throttling**.
+3. Tap **Dashboard** in the menu.
+   **Say:** "And the public can see, state by state, how fast police respond and how often deadlines are missed. Anonymised, live from the records. Accountability is public."
 
 **Close:** "Report in minutes, in your language. Every complaint has an owner and a deadline, and escalates automatically when nobody acts. Thank you."
 
