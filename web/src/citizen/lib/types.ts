@@ -1,0 +1,142 @@
+// Shared types for the citizen PWA. These mirror the PRD's core data model
+// (complaints, evidence, entities, case_events, suspects, sla_policies) so the
+// mock layer can be swapped for the FastAPI back end without UI changes.
+
+export type EntityType = "upi" | "phone" | "url" | "account" | "txn_id" | "email" | "amount";
+
+export interface Entity {
+  type: EntityType;
+  value: string;
+}
+
+export interface Classification {
+  category: string;
+  subcategory: string;
+  confidence: number; // 0..1
+  reasons: string[];
+}
+
+export interface ExtractedEvidence {
+  amount: number | null;
+  utr: string | null;
+  payer_vpa: string | null;
+  payee_vpa: string | null;
+  timestamp: string | null;
+  bank: string | null;
+  entities: Entity[];
+  raw_text: string;
+}
+
+export interface EvidenceFile {
+  id: string;
+  name: string;
+  size: number;
+  mime: string;
+  sha256: string;
+  uploaded_at: string;
+  extracted: ExtractedEvidence | null;
+}
+
+export type Level = 0 | 1 | 2 | 3 | 4;
+
+export type Status =
+  | "submitted"
+  | "assigned"
+  | "under_investigation"
+  | "action_taken"
+  | "closed";
+
+export interface CaseEvent {
+  id: string;
+  at: string;
+  actor: string; // role label shown to citizen, e.g. "Cyber Cell, Nashik Road"
+  action_code:
+    | "submitted"
+    | "assigned"
+    | "acknowledged"
+    | "bank_hold_requested"
+    | "bank_hold_placed"
+    | "info_requested"
+    | "escalated"
+    | "citizen_escalation"
+    | "action_taken"
+    | "closed"
+    | "sla_warning";
+  note: string;
+  from_level?: Level;
+  to_level?: Level;
+}
+
+export interface BankHold {
+  status: "not_requested" | "sent" | "received" | "on_hold" | "rejected";
+  bank: string;
+  amount: number;
+  utr: string;
+  suspect: string;
+  updated_at: string;
+}
+
+export interface Complaint {
+  ack_no: string;
+  created_at: string;
+  story: string;
+  language: string;
+  category: string;
+  subcategory: string;
+  ai_confidence: number;
+  amount_lost: number;
+  txn_time: string | null;
+  golden_hour: boolean;
+  status: Status;
+  level: Level;
+  owner: string;
+  sla_due_at: string;
+  sla_started_at: string;
+  paused: boolean;
+  citizen: { name: string; phone: string; state: string; district: string };
+  suspect: Entity[];
+  evidence: EvidenceFile[];
+  events: CaseEvent[];
+  bank_hold: BankHold | null;
+  callback_requested: boolean;
+  citizen_escalations: Level[]; // levels at which the citizen already pressed "Request escalation"
+}
+
+export type Verdict = "safe" | "suspicious" | "reported";
+
+export interface IdentifierCheck {
+  entity: Entity;
+  verdict: Verdict;
+  reasons: string[];
+  report_count: number;
+}
+
+export interface ScamCheckResult {
+  verdict: Verdict;
+  summary: string;
+  checks: IdentifierCheck[];
+  message_signals: string[];
+}
+
+export interface Notification {
+  id: string;
+  at: string;
+  channel: "sms" | "whatsapp" | "email";
+  ack_no: string;
+  text: string;
+}
+
+export interface NewComplaintInput {
+  story: string;
+  language: string;
+  category: string;
+  subcategory: string;
+  ai_confidence: number;
+  amount_lost: number;
+  txn_time: string | null;
+  bank: string;
+  utr: string;
+  suspect: Entity[];
+  evidence: EvidenceFile[];
+  citizen: { name: string; phone: string; state: string; district: string };
+}
