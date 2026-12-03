@@ -63,7 +63,8 @@ The IDs depend on seed order; check with `select id, name from users`. `src/citi
 `/officer/escalations` (supervisors), `/bank` (simulated fraud desk), and `/dashboard`
 (public statistics). Incoming links to `/officer/cases/{id}` redirect to the canonical
 case page. These routes share the authenticated staff layout; duplicate officer route
-groups were consolidated during the merge. Demo mode includes all seeded investigating
+groups were consolidated during the merge. The public dashboard uses the citizen
+layout and language selector, with state statistics and the scam trend feed. Demo mode includes all seeded investigating
 officers so the persona picker can follow the station chosen by citizen routing.
 
 ## Staff authentication

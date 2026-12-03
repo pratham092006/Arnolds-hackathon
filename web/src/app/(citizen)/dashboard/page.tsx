@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { BarChart3, Clock, FileText, ShieldCheck, TrendingUp } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
-import { getPublicStats, type StateStats } from "@/citizen/lib/api";
+import { getPublicStats, getTrends, type StateStats, type Trend } from "@/citizen/lib/api";
 import { LADDER } from "@/citizen/lib/sla";
 
 /** "1 min", "5 h", "2.5 days": the API reports real (not demo-compressed) hours. */
@@ -30,13 +30,16 @@ export default function Dashboard() {
   const { t, tx, locale } = useApp();
   const [rows, setRows] = useState<StateStats[] | null>(null);
   const [error, setError] = useState(false);
+  const [trends, setTrends] = useState<Trend[]>([]);
 
   useEffect(() => {
     let alive = true;
-    const load = () =>
+    const load = () => {
       getPublicStats()
         .then((r) => alive && (setRows(r), setError(false)))
         .catch(() => alive && setError(true));
+      getTrends().then((r) => alive && setTrends(r)).catch(() => {});
+    };
     load();
     const id = setInterval(load, 60_000); // the server caches for 60 s
     return () => {
@@ -47,7 +50,7 @@ export default function Dashboard() {
 
   const n = (x: number) => x.toLocaleString(locale);
   const total = rows?.reduce((s, r) => s + r.complaints, 0) ?? 0;
-  // Overall share of complaints with no missed deadline, weighted by each state's complaints.
+  // Share with no recorded breach; includes unanswered/open complaints.
   const met = rows?.reduce((s, r) => s + ((r.slaCompliancePercent ?? 0) / 100) * r.complaints, 0) ?? 0;
   const escalations = rows?.reduce((s, r) => s + Object.values(r.escalationsByLevel).reduce((a, b) => a + b, 0), 0) ?? 0;
 
@@ -119,6 +122,17 @@ export default function Dashboard() {
             })}
           </ul>
           <p className="mt-6 text-xs text-slate-600">{t("dash_note")}</p>
+          {trends.length > 0 && <section className="mt-8">
+            <h2 className="text-xl font-bold text-navy-900">{t("trend_title")}</h2>
+            <p className="mt-1 text-sm text-slate-600">{t("trend_sub")}</p>
+            <ol className="mt-3 grid gap-3 sm:grid-cols-2">
+              {trends.map((trend) => <li key={trend.label} className="card p-4">
+                <h3 className="font-semibold">{tx(trend.label)}</h3>
+                {trend.count != null && <p className="text-sm text-slate-600">{t("trend_count", { n: trend.count })}</p>}
+                <p className="mt-2 text-sm">{tx(trend.tip)}</p>
+              </li>)}
+            </ol>
+          </section>}
         </>
       )}
     </div>
