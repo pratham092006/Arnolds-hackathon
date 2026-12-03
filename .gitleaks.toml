@@ -1,0 +1,15 @@
+# gitleaks config: default rules plus a few reviewed false positives.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Reviewed false positives"
+paths = [
+  '''(^|/)\.next/''',          # Next.js build output (gitignored)
+  '''(^|/)node_modules/''',
+  '''(^|/)\.venv/''',
+]
+regexTarget = "line"
+regexes = [
+  '''const KEY = "cs_complaints_v1"''',  # localStorage key name in the web mock store
+]

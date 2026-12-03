@@ -7,6 +7,7 @@ inputs once before judging and the answers replay even with no network.
 import hashlib
 import json
 import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,9 @@ from app.config import settings
 
 log = logging.getLogger("llm")
 
-_CACHE_PATH = Path(__file__).resolve().parents[2] / "ai_cache.json"
+_CACHE_PATH = Path(
+    os.environ.get("AI_CACHE_PATH", Path(__file__).resolve().parents[2] / "ai_cache.json")
+)
 _lock = threading.Lock()
 _client = None
 
@@ -48,7 +51,10 @@ def _save_cache(key: str, value: Any) -> None:
     with _lock:
         cache = _load_cache()
         cache[key] = value
-        _CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False, indent=1))
+        try:
+            _CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False, indent=1))
+        except OSError as e:  # read-only container: the answer is still returned
+            log.warning("could not write AI cache %s: %s", _CACHE_PATH, e)
 
 
 def structured(task: str, system: str, user_text: str, schema: dict, max_tokens: int = 2048):

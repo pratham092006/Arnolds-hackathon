@@ -31,16 +31,26 @@ settings.rate_limit_enabled = True
 T0 = datetime(2026, 12, 3, 10, 0, 0)
 
 
+# Set TEST_DATABASE_URL (e.g. a throwaway Postgres) to run the suite against it.
+# Every test drops and recreates all tables there, so never point it at real data.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+
+
 @pytest.fixture
 def db():
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False},
-                           poolclass=StaticPool)
+    if TEST_DATABASE_URL:
+        engine = create_engine(TEST_DATABASE_URL)
+        Base.metadata.drop_all(engine)
+    else:
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False},
+                               poolclass=StaticPool)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     session = Session()
     runtime.demo_mode = False
     yield session
     session.close()
+    engine.dispose()
 
 
 @pytest.fixture
