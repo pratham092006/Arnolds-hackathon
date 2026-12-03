@@ -1,0 +1,37 @@
+/* SHARED design tokens for every side of the app (citizen, officer, bank).
+   Add new tokens rather than changing existing ones; put page-specific CSS
+   in your own area's stylesheet (e.g. src/citizen/citizen.css). */
+@import "tailwindcss";
+
+@theme {
+  --color-navy-50: #eef3fb;
+  --color-navy-100: #d7e2f5;
+  --color-navy-200: #aec4ea;
+  --color-navy-500: #2b5aa8;
+  --color-navy-600: #1d4589;
+  --color-navy-700: #163a73;
+  --color-navy-800: #0f2b57;
+  --color-navy-900: #0a1f40;
+  --color-saffron-50: #fff6ec;
+  --color-saffron-100: #ffe8cc;
+  --color-saffron-500: #f28c1b;
+  --color-saffron-600: #d97208;
+  --color-indiagreen-500: #138808;
+  --color-indiagreen-600: #0f6e06;
+  --font-sans: "Noto Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+:root {
+  --bg: #f6f8fc;
+  --fg: #0f172a;
+  --muted: #475569;
+  --card: #ffffff;
+  --border: #e2e8f0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
