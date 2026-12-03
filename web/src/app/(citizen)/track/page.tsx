@@ -78,7 +78,7 @@ export default function TrackPage() {
           )}
         </div>
         {mine.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-slate-600">
             {t("none_yet")} <Link href="/report" className="text-navy-700 underline">{t("file_complaint")}</Link>
           </p>
         ) : (
@@ -94,7 +94,7 @@ export default function TrackPage() {
                   <span className="text-xs rounded-full bg-navy-50 text-navy-800 px-2 py-1 shrink-0">
                     {LADDER[c.level].short} · {tx(LADDER[c.level].owner).split(" (")[0]}
                   </span>
-                  <ArrowRight size={16} className="text-slate-400 shrink-0" aria-hidden />
+                  <ArrowRight size={16} className="text-slate-500 shrink-0" aria-hidden />
                 </Link>
               </li>
             ))}

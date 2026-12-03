@@ -256,6 +256,17 @@ export const ta: Dict = {
   fb_thanks: "நன்றி. உங்கள் மதிப்பீடு எங்களை மேம்படுத்த உதவுகிறது.",
   fb_review: "உங்கள் வழக்கை மறுஆய்வு செய்ய ஒரு மூத்த அதிகாரியிடம் கேட்கப்பட்டுள்ளது.",
   hold_rejected: "வங்கியால் பணத்தை நிறுத்தி வைக்க முடியவில்லை",
+  pincode: "பின்கோடு (விருப்பம்)",
+  pincode_hint: "உங்கள் புகாரை அருகிலுள்ள காவல் நிலையத்திற்கு அனுப்புகிறது.",
+  info_title: "அதிகாரிக்கு உங்களிடமிருந்து கூடுதல் தகவல் தேவை",
+  info_paused: "நீங்கள் பதிலளிக்கும் வரை வழக்கு டைமர் நிறுத்தப்பட்டுள்ளது. மீதமுள்ள நேரத்திலிருந்து மீண்டும் தொடங்கும்.",
+  info_reply_ph: "உங்கள் பதிலை இங்கே எழுதுங்கள்",
+  info_send: "பதிலை அனுப்பு",
+  info_short: "குறைந்தது சில வார்த்தைகள் எழுதுங்கள்.",
+  trend_title: "இந்த வாரம் அதிகம் நடக்கும் மோசடிகள்",
+  trend_sub: "கடந்த 7 நாட்களில் இந்த தளத்தில் மக்கள் புகாரளித்தவை, பாதுகாப்பாக இருப்பது எப்படி.",
+  trend_count: "{n} புகார்கள்",
+  trend_check: "சந்தேகமான செய்தி வந்ததா? சரிபாருங்கள்",
 };
 
 /** Fixed content keyed by the English source text. */
@@ -287,6 +298,10 @@ export const taContent: Content = {
   "Unauthorised Access / Data Breach": "அங்கீகாரமற்ற அணுகல் / தரவுக் கசிவு",
   "Cryptocurrency Fraud": "கிரிப்டோகரன்சி மோசடி",
   "Other": "பிற",
+  "Open your bank's official app to check KYC requests.": "KYC கோரிக்கைகளை சரிபார்க்க உங்கள் வங்கியின் அதிகாரப்பூர்வ செயலியைத் திறக்கவும்.",
+  "Receiving money never requires entering your UPI PIN.": "பணம் பெற UPI PIN உள்ளிட வேண்டியதில்லை.",
+  "Verify the employer before paying any recruitment fee.": "ஆட்சேர்ப்புக் கட்டணம் செலுத்தும் முன் நிறுவனத்தைச் சரிபாருங்கள்.",
+  "Verify requests independently through official channels.": "கோரிக்கைகளை அதிகாரப்பூர்வ வழிகளில் நீங்களே சரிபாருங்கள்.",
   "E-commerce / Online Shopping Fraud": "மின்வணிகம் / இணைய ஷாப்பிங் மோசடி",
   "Lottery / Gift Scam": "லாட்டரி / பரிசு மோசடி",
   "SIM Swap / OTP Fraud": "சிம் மாற்றம் / OTP மோசடி",

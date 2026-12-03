@@ -148,7 +148,7 @@ export function PwaSupport() {
                 </button>
               </div>
             </div>
-            <button onClick={() => setInstallEvt(null)} aria-label={t("not_now")} className="p-1 text-slate-400 hover:text-slate-700">
+            <button onClick={() => setInstallEvt(null)} aria-label={t("not_now")} className="p-1 text-slate-500 hover:text-slate-700">
               <X size={16} />
             </button>
           </div>

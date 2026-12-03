@@ -24,7 +24,7 @@ const SAMPLES: { label: TKey; text: string }[] = [
 
 const STYLE: Record<Verdict, { box: string; icon: React.ReactNode; title: TKey }> = {
   reported: { box: "bg-red-600 text-white", icon: <AlertOctagon size={28} />, title: "verdict_reported" },
-  suspicious: { box: "bg-saffron-500 text-white", icon: <AlertTriangle size={28} />, title: "verdict_suspicious" },
+  suspicious: { box: "bg-saffron-500 text-navy-900", icon: <AlertTriangle size={28} />, title: "verdict_suspicious" },
   safe: { box: "bg-indiagreen-500 text-white", icon: <ShieldCheck size={28} />, title: "verdict_safe" },
 };
 
@@ -104,7 +104,7 @@ export default function CheckPage() {
           className="w-full rounded-xl border border-slate-300 px-3 py-2.5"
         />
         <div className="flex flex-wrap gap-2">
-          <span className="text-xs text-slate-500 self-center">{t("try")}</span>
+          <span className="text-xs text-slate-600 self-center">{t("try")}</span>
           {SAMPLES.map((s) => (
             <button
               key={s.label}
@@ -144,7 +144,7 @@ export default function CheckPage() {
             {STYLE[res.verdict].icon}
             <div>
               <p className="text-xl font-bold">{t(STYLE[res.verdict].title)}</p>
-              <p className="mt-1 opacity-95">{summaryOf(res, t)}</p>
+              <p className="mt-1">{summaryOf(res, t)}</p>
             </div>
           </div>
 
@@ -168,7 +168,7 @@ export default function CheckPage() {
                 {res.checks.map((c) => (
                   <li key={`${c.entity.type}:${c.entity.value}`} className="py-3 flex flex-col sm:flex-row sm:items-start gap-2">
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs text-slate-500">{t(entityKey(c.entity.type))}</p>
+                      <p className="text-xs text-slate-600">{t(entityKey(c.entity.type))}</p>
                       <p className="font-mono text-sm break-all">{c.entity.value}</p>
                       <ul className="mt-1 text-sm text-slate-600 space-y-0.5">
                         {c.reasons.map((r) => (

@@ -256,6 +256,17 @@ export const te: Dict = {
   fb_thanks: "ధన్యవాదాలు. మీ రేటింగ్ మమ్మల్ని మెరుగుపరచడంలో సహాయపడుతుంది.",
   fb_review: "మీ కేసును సమీక్షించమని ఒక సీనియర్ అధికారిని కోరాము.",
   hold_rejected: "బ్యాంక్ డబ్బును నిలిపివేయలేకపోయింది",
+  pincode: "పిన్‌కోడ్ (ఐచ్ఛికం)",
+  pincode_hint: "మీ ఫిర్యాదును సమీప పోలీస్ స్టేషన్‌కు పంపుతుంది.",
+  info_title: "అధికారికి మీ నుండి మరింత సమాచారం కావాలి",
+  info_paused: "మీరు సమాధానం ఇచ్చే వరకు కేసు టైమర్ ఆగి ఉంటుంది. మిగిలిన సమయం నుండి మళ్లీ మొదలవుతుంది.",
+  info_reply_ph: "మీ సమాధానం ఇక్కడ రాయండి",
+  info_send: "సమాధానం పంపండి",
+  info_short: "దయచేసి కనీసం కొన్ని పదాలు రాయండి.",
+  trend_title: "ఈ వారం ఎక్కువగా జరుగుతున్న మోసాలు",
+  trend_sub: "గత 7 రోజుల్లో ఈ ప్లాట్‌ఫామ్‌లో ప్రజలు ఏమి నివేదించారు, ఎలా సురక్షితంగా ఉండాలి.",
+  trend_count: "{n} నివేదికలు",
+  trend_check: "అనుమానాస్పద సందేశం వచ్చిందా? తనిఖీ చేయండి",
 };
 
 /** Fixed content keyed by the English source text. */
@@ -287,6 +298,10 @@ export const teContent: Content = {
   "Unauthorised Access / Data Breach": "అనధికార ప్రవేశం / డేటా చోరీ",
   "Cryptocurrency Fraud": "క్రిప్టోకరెన్సీ మోసం",
   "Other": "ఇతరం",
+  "Open your bank's official app to check KYC requests.": "KYC అభ్యర్థనలను తనిఖీ చేయడానికి మీ బ్యాంక్ అధికారిక యాప్‌ను తెరవండి.",
+  "Receiving money never requires entering your UPI PIN.": "డబ్బు పొందడానికి ఎప్పుడూ UPI PIN నమోదు చేయాల్సిన అవసరం లేదు.",
+  "Verify the employer before paying any recruitment fee.": "నియామక రుసుము చెల్లించే ముందు యజమానిని ధృవీకరించండి.",
+  "Verify requests independently through official channels.": "అభ్యర్థనలను అధికారిక మార్గాల ద్వారా మీరే ధృవీకరించండి.",
   "E-commerce / Online Shopping Fraud": "ఇ-కామర్స్ / ఆన్‌లైన్ షాపింగ్ మోసం",
   "Lottery / Gift Scam": "లాటరీ / బహుమతి మోసం",
   "SIM Swap / OTP Fraud": "సిమ్ స్వాప్ / OTP మోసం",
