@@ -27,7 +27,11 @@ export const USING_MOCK = !BASE;
 async function http<T>(path: string, init?: RequestInit & { as?: string }): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", "X-Demo-User": init?.as ?? DEMO_USER, ...init?.headers },
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      "X-Demo-User": init?.as ?? DEMO_USER,
+      ...init?.headers,
+    },
   });
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
@@ -78,6 +82,7 @@ interface ApiComplaint {
   entities: ApiEntity[];
   can_request_escalation: boolean;
   created_at: string;
+  bank_hold: { id: number; status: "sent" | "received" | "on_hold" | "rejected"; victim_bank: string; amount: number } | null;
 }
 
 // ------------------------------------------------------------------ category mapping
@@ -198,6 +203,16 @@ function toComplaint(a: ApiComplaint): Complaint {
   const events: CaseEvent[] = a.events.filter((e) => e.action_code !== "sla_breach").map((e) => {
     const m = EVENT_MAP[e.action_code] ?? { code: "action_taken" as const, note: e.action_code.replace(/_/g, " ") };
     let note = e.note?.trim() || m.note;
+    if (e.action_code === "bank_hold_update") {
+      const placed = /\bon_hold\b/.test(e.note ?? "");
+      return {
+        id: String(e.id),
+        at: utc(e.created_at),
+        actor: e.actor_role ? ROLE_LABEL[e.actor_role] ?? e.actor_role : "Cyber Suraksha (automatic)",
+        action_code: placed ? "bank_hold_placed" : "bank_hold_requested",
+        note: (e.note ?? "").replace(/^Simulated /, ""),
+      } as CaseEvent;
+    }
     if (e.action_code === "auto_assign" && e.note) note = `Assigned to ${e.note}.`;
     if (e.action_code === "citizen_escalation" && e.note) note = `You requested escalation: "${e.note}"`;
     return {
@@ -243,8 +258,16 @@ function toComplaint(a: ApiComplaint): Complaint {
     suspect: a.entities,
     evidence: x?.evidence ?? [],
     events,
-    bank_hold:
-      a.golden_hour && a.amount_lost > 0
+    bank_hold: a.bank_hold
+      ? {
+          status: a.bank_hold.status,
+          bank: a.bank_hold.victim_bank,
+          amount: a.bank_hold.amount,
+          utr,
+          suspect: a.entities.find((e) => e.type === "upi" || e.type === "account")?.value ?? "",
+          updated_at: utc(a.events.findLast((e) => e.action_code === "bank_hold_update")?.created_at ?? a.created_at),
+        }
+      : a.golden_hour && a.amount_lost > 0
         ? {
             status: frozen ? "on_hold" : contacted ? "received" : "sent",
             bank: x?.bank || "Your bank",
@@ -319,14 +342,48 @@ async function ocrImage(file: File, onProgress?: (p: number) => void): Promise<s
   return result.data.text;
 }
 
+const UPLOAD_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
+
+interface ApiEvidence {
+  id: number;
+  sha256: string;
+  uploaded_at: string;
+  ocr_text: string | null;
+  extraction: { fields: Record<string, unknown> | null; entities: ApiEntity[]; amounts: number[] } | null;
+}
+
 /**
- * Hashes the file (A4) and runs OCR on the device, then extracts fields (A3):
- * with the back end, the OCR text goes to /ai/extract. The API has no file
- * upload yet, so the file itself stays on the device (its hash is kept).
+ * Hashes the file (A4) and extracts fields (A3). With the back end, images and PDFs are
+ * uploaded to POST /evidence, which stores them privately, hashes and OCRs them; if the
+ * server could not read the text, OCR runs on the device instead. Other files, and all
+ * files in mock mode, stay on the device (their hash is kept).
  */
 export async function processEvidence(file: File, onProgress?: (p: number) => void): Promise<EvidenceFile> {
   const buf = await file.arrayBuffer();
   const sha256 = await sha256Hex(buf);
+  if (BASE && UPLOAD_TYPES.has(file.type)) {
+    const fd = new FormData();
+    fd.append("file", file);
+    const ev = await http<ApiEvidence>("/evidence", { method: "POST", body: fd });
+    onProgress?.(1);
+    const uploaded: EvidenceFile = {
+      id: String(ev.id),
+      server_id: ev.id,
+      name: file.name,
+      size: file.size,
+      mime: file.type,
+      sha256: ev.sha256,
+      uploaded_at: utc(ev.uploaded_at),
+      extracted: ev.extraction ? toExtracted(ev.extraction, ev.ocr_text ?? "") : null,
+    };
+    if (uploaded.extracted || !file.type.startsWith("image/")) return uploaded;
+    try {
+      const text = await ocrImage(file, onProgress);
+      return text.trim() ? { ...uploaded, extracted: await extractFromText(text) } : uploaded;
+    } catch {
+      return uploaded;
+    }
+  }
   const base: EvidenceFile = {
     id: Math.random().toString(36).slice(2, 10),
     name: file.name,
@@ -389,10 +446,22 @@ export async function createComplaint(input: NewComplaintInput): Promise<Complai
         amount_lost: input.amount_lost,
         transaction_at: input.txn_time ? new Date(input.txn_time).toISOString() : null,
         entities,
-        evidence_ids: [],
+        evidence_ids: input.evidence.flatMap((e) => (e.server_id != null ? [e.server_id] : [])),
       }),
     });
     saveExtra(a.ack_no, { story: input.story, evidence: input.evidence, citizen: input.citizen, bank: input.bank, utr: input.utr });
+    if (a.golden_hour && a.amount_lost > 0) {
+      // B3: the hold request goes out with the complaint, as in the mock.
+      try {
+        await http(`/complaints/${a.id}/bank-hold`, {
+          method: "POST",
+          body: JSON.stringify({ victim_bank: input.bank.trim().length >= 2 ? input.bank.trim() : "Your bank" }),
+        });
+        return toComplaint(await http<ApiComplaint>(`/complaints/${a.id}`));
+      } catch {
+        /* the complaint is filed; the tracker shows the hold as pending */
+      }
+    }
     return toComplaint(a);
   }
   await delay(700);
@@ -431,9 +500,11 @@ export async function requestEscalation(ack: string, reason: string): Promise<Co
   return store.requestEscalationMock(ack, reason);
 }
 
-/** The API has no call-back endpoint yet: the request is remembered on this device. */
 export async function requestCallback(ack: string): Promise<Complaint> {
   if (BASE) {
+    const id = await idFor(ack);
+    if (id == null) throw new Error("Complaint not found");
+    await http(`/complaints/${id}/callback`, { method: "POST", body: JSON.stringify({}) });
     saveExtra(ack, { callback: true });
     const c = await getComplaint(ack);
     if (!c) throw new Error("Complaint not found");
@@ -493,9 +564,19 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
   return runScamCheck(input);
 }
 
-/** The API has no Report Suspect endpoint yet: the report is kept on this device. */
 export async function reportSuspect(entity: Entity, note: string): Promise<void> {
-  void note;
+  if (BASE && entity.type !== "amount") {
+    try {
+      await http("/checker/report", {
+        method: "POST",
+        body: JSON.stringify({ type: entity.type, value: entity.value, note: note.trim() || null }),
+      });
+    } catch (e) {
+      // 409 = this user already reported it; anything else is a real failure.
+      if (!(e instanceof Error && /already reported/i.test(e.message))) throw e;
+    }
+    return;
+  }
   reportSuspectLocal(entity);
 }
 
