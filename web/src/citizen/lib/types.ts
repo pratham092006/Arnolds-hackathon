@@ -100,6 +100,9 @@ export interface Complaint {
   bank_hold: BankHold | null;
   callback_requested: boolean;
   citizen_escalations: Level[]; // levels at which the citizen already pressed "Request escalation"
+  // Set only when the data comes from the FastAPI back end.
+  server_id?: number;
+  server_can_escalate?: boolean;
 }
 
 export type Verdict = "safe" | "suspicious" | "reported";

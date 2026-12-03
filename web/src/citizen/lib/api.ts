@@ -1,38 +1,303 @@
-// Single entry point the UI uses for data. When NEXT_PUBLIC_API_URL is set,
-// calls go to the FastAPI back end (contract in /web/API_CONTRACT.md);
-// otherwise the in-browser mock answers, so the front end runs standalone.
+// Single entry point the UI uses for data.
+//
+// - NEXT_PUBLIC_API_URL unset: the in-browser mock answers (front end runs standalone).
+// - NEXT_PUBLIC_API_URL set: calls go to Joshua's FastAPI back end (api/openapi.json).
+//   Responses are adapted to the UI types in ./types, so the pages don't care which is used.
+//
+// Dev auth: the API trusts the X-Demo-User header (a users.id) when SUPABASE_JWT_SECRET is
+// unset. NEXT_PUBLIC_DEMO_USER_ID is the citizen (seed: "Demo Ramesh"), and
+// NEXT_PUBLIC_DEMO_ADMIN_ID the I4C admin that may switch the server's demo mode.
 
-import type { Classification, Complaint, EvidenceFile, NewComplaintInput, Notification, ScamCheckResult, Entity } from "./types";
+import type {
+  CaseEvent, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
+  Level, NewComplaintInput, Notification, ScamCheckResult, Status, Verdict,
+} from "./types";
+import { CATEGORIES } from "./categories";
+import type { DemoSettings } from "./sla";
 import { classifyStory } from "./mock/classifier";
 import { extractEvidence } from "./mock/extract";
 import { reportSuspectLocal, runScamCheck } from "./mock/scamcheck";
 import * as store from "./mock/store";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+const DEMO_USER = process.env.NEXT_PUBLIC_DEMO_USER_ID ?? "36";
+const DEMO_ADMIN = process.env.NEXT_PUBLIC_DEMO_ADMIN_ID ?? "34";
 export const USING_MOCK = !BASE;
 
-async function http<T>(path: string, init?: RequestInit): Promise<T> {
+async function http<T>(path: string, init?: RequestInit & { as?: string }): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: init?.body instanceof FormData ? init.headers : { "Content-Type": "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", "X-Demo-User": init?.as ?? DEMO_USER, ...init?.headers },
   });
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try {
       const body = await res.json();
-      msg = body.detail ?? body.message ?? msg;
+      const d = body.detail ?? body.message;
+      if (typeof d === "string") msg = d;
+      else if (Array.isArray(d) && d[0]?.msg) msg = d[0].msg;
     } catch {
       /* not JSON */
     }
     throw new Error(msg);
   }
-  return res.json() as Promise<T>;
+  return (res.status === 204 ? undefined : res.json()) as Promise<T>;
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// ------------------------------------------------------------------ API shapes (subset)
+
+type ApiEntity = { type: Exclude<EntityType, "amount">; value: string };
+interface ApiEvent {
+  id: number;
+  action_code: string;
+  note: string | null;
+  actor_role: string | null;
+  from_level: number | null;
+  to_level: number | null;
+  created_at: string;
+}
+interface ApiComplaint {
+  id: number;
+  ack_no: string;
+  status: Status | "info_requested";
+  category: string;
+  subcategory: string;
+  category_label: string;
+  subcategory_label: string;
+  ai_confidence: number;
+  ai_summary: string | null;
+  amount_lost: number;
+  golden_hour: boolean;
+  transaction_at: string | null;
+  level: number;
+  owner_label: string;
+  sla: { due_at: string | null; seconds_left: number | null; paused: boolean };
+  events: ApiEvent[];
+  entities: ApiEntity[];
+  can_request_escalation: boolean;
+  created_at: string;
+}
+
+// ------------------------------------------------------------------ category mapping
+
+// UI subcategory -> API taxonomy key (api/app/ai/taxonomy.py).
+const TO_API: Record<string, string> = {
+  "UPI Related Frauds": "upi_fraud",
+  "Fraud Call / Vishing (fake KYC, fake bank call)": "fake_kyc_fraud",
+  "Debit / Credit Card Fraud": "debit_credit_card_fraud",
+  "Internet Banking Related Fraud": "internet_banking_fraud",
+  "E-Wallet Related Fraud": "upi_fraud",
+  "Customer Care Fraud": "customer_care_fraud",
+  "Investment / Trading Scam": "investment_trading_scam",
+  "Online Job Fraud": "job_scam",
+  "Loan App Fraud": "loan_app_fraud",
+  "Digital Arrest Scam": "digital_arrest",
+  "E-commerce / Online Shopping Fraud": "e_commerce_fraud",
+  "Lottery / Gift Scam": "lottery_gift_scam",
+  "SIM Swap / OTP Fraud": "sim_swap_otp_fraud",
+  Sextortion: "sextortion",
+  "Sexually Explicit Content": "morphed_images",
+  "Cyber Stalking / Harassment": "cyber_bullying_stalking",
+  "Fake / Impersonating Profile": "fake_profile_impersonation",
+  "Cyber Bullying": "cyber_bullying_stalking",
+  "Account Hacked": "account_hacked",
+  "Email Hacking": "email_compromise",
+  Ransomware: "ransomware",
+  "Unauthorised Access / Data Breach": "data_breach",
+  "Malicious App / Malware": "malware_apk",
+  "Cryptocurrency Fraud": "investment_trading_scam",
+  Other: "other",
+};
+// First UI label wins for API keys that several UI labels map to.
+const FROM_API: Record<string, string> = {};
+for (const [ui, key] of Object.entries(TO_API)) FROM_API[key] ??= ui;
+
+function uiCategory(apiSub: string, fallbackLabel: string): { category: string; subcategory: string } {
+  const sub = FROM_API[apiSub];
+  const category = sub && Object.keys(CATEGORIES).find((c) => CATEGORIES[c].includes(sub));
+  if (sub && category) return { category, subcategory: sub };
+  return { category: "Any Other Cyber Crime", subcategory: fallbackLabel || "Other" };
+}
+
+// ------------------------------------------------------------------ adapters
+
+/** The API sends naive UTC datetimes; mark them as UTC so the browser converts correctly. */
+const utc = (s: string) => (/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
+
+const ROLE_LABEL: Record<string, string> = {
+  citizen: "You",
+  io: "Investigating Officer",
+  sho: "Station In-charge (SHO)",
+  sp: "District SP / DCP Cyber",
+  state_nodal: "State Nodal Officer",
+  i4c_admin: "I4C, Ministry of Home Affairs",
+  bank: "Bank",
+};
+
+const EVENT_MAP: Record<string, { code: CaseEvent["action_code"]; note: string }> = {
+  submit: { code: "submitted", note: "Complaint submitted." },
+  auto_assign: { code: "assigned", note: "Assigned to the cyber cell." },
+  assign_io: { code: "assigned", note: "A new investigating officer was assigned." },
+  acknowledge: { code: "acknowledged", note: "The officer acknowledged your complaint." },
+  under_review: { code: "acknowledged", note: "Your complaint is under review." },
+  bank_contacted: { code: "bank_hold_requested", note: "The bank has been contacted to hold the money." },
+  suspect_account_frozen: { code: "bank_hold_placed", note: "The suspect's account has been frozen." },
+  info_requested: { code: "info_requested", note: "The officer needs more information from you." },
+  info_provided: { code: "submitted", note: "You sent the requested information." },
+  fir_registered: { code: "action_taken", note: "FIR registered." },
+  action_taken: { code: "action_taken", note: "Action taken on your complaint." },
+  escalated: { code: "escalated", note: "Deadline missed: escalated to the next level." },
+  citizen_escalation: { code: "citizen_escalation", note: "You requested escalation." },
+  citizen_reminder: { code: "info_requested", note: "Reminder sent to you." },
+  close: { code: "closed", note: "Complaint closed." },
+  auto_close: { code: "closed", note: "Complaint closed automatically." },
+  reopen: { code: "submitted", note: "Complaint reopened." },
+};
+// Events that (re)start the SLA clock, used to draw the progress bar.
+const CLOCK_START = new Set(["submit", "auto_assign", "assign_io", "acknowledge", "under_review", "bank_contacted",
+  "suspect_account_frozen", "fir_registered", "action_taken", "escalated", "citizen_escalation", "info_provided"]);
+
+// What this device submitted that the citizen view of the API doesn't return
+// (narrative, local evidence hashes, bank/UTR, contact) plus 1930 call-back requests.
+interface LocalExtra {
+  story: string;
+  evidence: EvidenceFile[];
+  citizen: Complaint["citizen"];
+  bank: string;
+  utr: string;
+  callback: boolean;
+}
+const EXTRA_KEY = "cs_live_extra_v1";
+function extras(): Record<string, LocalExtra> {
+  try {
+    return JSON.parse(localStorage.getItem(EXTRA_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+function saveExtra(ack: string, patch: Partial<LocalExtra>) {
+  const all = extras();
+  const empty: LocalExtra = { story: "", evidence: [], citizen: { name: "", phone: "", state: "", district: "" }, bank: "", utr: "", callback: false };
+  all[ack] = { ...empty, ...all[ack], ...patch };
+  try {
+    localStorage.setItem(EXTRA_KEY, JSON.stringify(all));
+  } catch {
+    /* storage full or blocked */
+  }
+}
+
+const ackToId = new Map<string, number>();
+
+function toComplaint(a: ApiComplaint): Complaint {
+  ackToId.set(a.ack_no, a.id);
+  const x = extras()[a.ack_no];
+  const level = Math.max(0, Math.min(4, a.level)) as Level;
+  // sla_breach is always followed by an "escalated" event with the same note; show it once.
+  const events: CaseEvent[] = a.events.filter((e) => e.action_code !== "sla_breach").map((e) => {
+    const m = EVENT_MAP[e.action_code] ?? { code: "action_taken" as const, note: e.action_code.replace(/_/g, " ") };
+    let note = e.note?.trim() || m.note;
+    if (e.action_code === "auto_assign" && e.note) note = `Assigned to ${e.note}.`;
+    if (e.action_code === "citizen_escalation" && e.note) note = `You requested escalation: "${e.note}"`;
+    return {
+      id: String(e.id),
+      at: utc(e.created_at),
+      actor: e.actor_role ? ROLE_LABEL[e.actor_role] ?? e.actor_role : "Cyber Suraksha (automatic)",
+      action_code: m.code,
+      note,
+      from_level: e.from_level ?? undefined,
+      to_level: e.to_level ?? undefined,
+    } as CaseEvent;
+  });
+
+  // SLA: the API gives the deadline; the clock started at the latest clock-start event.
+  const now = Date.now();
+  const due = a.sla.due_at ? new Date(utc(a.sla.due_at)).getTime() : now + (a.sla.seconds_left ?? 0) * 1000;
+  const starts = a.events.filter((e) => CLOCK_START.has(e.action_code)).map((e) => new Date(utc(e.created_at)).getTime());
+  const start = Math.min(due - 1000, starts.length ? Math.max(...starts) : new Date(utc(a.created_at)).getTime());
+
+  const frozen = a.events.some((e) => e.action_code === "suspect_account_frozen");
+  const contacted = a.events.some((e) => e.action_code === "bank_contacted");
+  const utr = x?.utr || a.entities.find((e) => e.type === "txn_id")?.value || "";
+  const { category, subcategory } = uiCategory(a.subcategory, a.subcategory_label);
+
+  return {
+    ack_no: a.ack_no,
+    created_at: utc(a.created_at),
+    story: x?.story || a.ai_summary || "",
+    language: "en",
+    category,
+    subcategory,
+    ai_confidence: a.ai_confidence,
+    amount_lost: a.amount_lost,
+    txn_time: a.transaction_at ? utc(a.transaction_at) : null,
+    golden_hour: a.golden_hour,
+    status: a.status === "info_requested" ? "under_investigation" : a.status,
+    level,
+    owner: a.owner_label,
+    sla_due_at: new Date(due).toISOString(),
+    sla_started_at: new Date(start).toISOString(),
+    paused: a.sla.paused,
+    citizen: x?.citizen ?? { name: "", phone: "", state: "", district: "" },
+    suspect: a.entities,
+    evidence: x?.evidence ?? [],
+    events,
+    bank_hold:
+      a.golden_hour && a.amount_lost > 0
+        ? {
+            status: frozen ? "on_hold" : contacted ? "received" : "sent",
+            bank: x?.bank || "Your bank",
+            amount: a.amount_lost,
+            utr,
+            suspect: a.entities.find((e) => e.type === "upi" || e.type === "account")?.value ?? "",
+            updated_at: events.at(-1)?.at ?? utc(a.created_at),
+          }
+        : null,
+    callback_requested: !!x?.callback,
+    citizen_escalations: a.events
+      .filter((e) => e.action_code === "citizen_escalation" && e.from_level != null)
+      .map((e) => e.from_level as Level),
+    server_id: a.id,
+    server_can_escalate: a.can_request_escalation,
+  };
+}
+
+function toExtracted(r: {
+  fields: Record<string, unknown> | null;
+  entities: ApiEntity[];
+  amounts: number[];
+}, raw: string): ExtractedEvidence {
+  const f = (r.fields ?? {}) as Partial<Record<"amount" | "utr" | "payer_vpa" | "payee_vpa" | "timestamp" | "bank", string | number | null>>;
+  const first = (t: string) => r.entities.find((e) => e.type === t)?.value ?? null;
+  const entities: Entity[] = [...r.entities];
+  const amount = (f.amount as number | null) ?? r.amounts[0] ?? null;
+  if (amount != null) entities.push({ type: "amount", value: String(amount) });
+  return {
+    amount,
+    utr: (f.utr as string | null) ?? first("txn_id"),
+    payer_vpa: (f.payer_vpa as string | null) ?? null,
+    payee_vpa: (f.payee_vpa as string | null) ?? first("upi"),
+    timestamp: (f.timestamp as string | null) ?? null,
+    bank: (f.bank as string | null) ?? null,
+    entities,
+    raw_text: raw,
+  };
+}
+
+// ------------------------------------------------------------------ AI (A2, A3)
+
 export async function classify(story: string, language: string): Promise<Classification> {
-  if (BASE) return http("/ai/classify", { method: "POST", body: JSON.stringify({ story, language }) });
+  if (BASE) {
+    const r = await http<{ subcategory: string; subcategory_label: string; confidence: number; summary_en: string; source: string }>(
+      "/ai/classify",
+      { method: "POST", body: JSON.stringify({ text: story }) },
+    );
+    const { category, subcategory } = uiCategory(r.subcategory, r.subcategory_label);
+    // The rules fallback echoes the story as its "summary"; only show a real AI summary.
+    return { category, subcategory, confidence: r.confidence, reasons: r.source === "llm" && r.summary_en ? [r.summary_en] : [] };
+  }
+  void language;
   await delay(600);
   return classifyStory(story);
 }
@@ -55,9 +320,9 @@ async function ocrImage(file: File, onProgress?: (p: number) => void): Promise<s
 }
 
 /**
- * Hashes the file (A4), then runs OCR + extraction (A3). With a back end, the
- * file is uploaded and the server's extraction is returned; the local hash is
- * sent too so the server can confirm integrity.
+ * Hashes the file (A4) and runs OCR on the device, then extracts fields (A3):
+ * with the back end, the OCR text goes to /ai/extract. The API has no file
+ * upload yet, so the file itself stays on the device (its hash is kept).
  */
 export async function processEvidence(file: File, onProgress?: (p: number) => void): Promise<EvidenceFile> {
   const buf = await file.arrayBuffer();
@@ -72,13 +337,6 @@ export async function processEvidence(file: File, onProgress?: (p: number) => vo
     extracted: null,
   };
 
-  if (BASE) {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("sha256", sha256);
-    return http<EvidenceFile>("/evidence", { method: "POST", body: fd });
-  }
-
   let text = "";
   if (file.type.startsWith("image/")) {
     try {
@@ -89,24 +347,68 @@ export async function processEvidence(file: File, onProgress?: (p: number) => vo
   } else if (file.type.startsWith("text/") || /\.(txt|csv)$/i.test(file.name)) {
     text = new TextDecoder().decode(buf);
   }
-  return { ...base, extracted: text ? extractEvidence(text) : null };
+  if (!text.trim()) return base;
+  return { ...base, extracted: await extractFromText(text) };
 }
 
-export async function extractFromText(text: string) {
-  if (BASE) return http<ReturnType<typeof extractEvidence>>("/ai/extract", { method: "POST", body: JSON.stringify({ text }) });
+export async function extractFromText(text: string): Promise<ExtractedEvidence> {
+  if (BASE && text.trim()) {
+    try {
+      const r = await http<{ fields: Record<string, unknown> | null; entities: ApiEntity[]; amounts: number[] }>(
+        "/ai/extract",
+        { method: "POST", body: JSON.stringify({ text: text.slice(0, 20000) }) },
+      );
+      return toExtracted(r, text);
+    } catch {
+      /* fall back to on-device extraction */
+    }
+  }
   return extractEvidence(text);
 }
 
+// ------------------------------------------------------------------ complaints (D1-D5)
+
+const API_ENTITY_TYPES = new Set(["upi", "phone", "url", "account", "txn_id", "email"]);
+
 export async function createComplaint(input: NewComplaintInput): Promise<Complaint> {
-  if (BASE) return http("/complaints", { method: "POST", body: JSON.stringify(input) });
+  if (BASE) {
+    const entities = input.suspect.filter((e) => API_ENTITY_TYPES.has(e.type) && e.value.trim());
+    if (input.utr.trim()) entities.push({ type: "txn_id", value: input.utr.trim() });
+    // Bank and UTR have no field of their own yet; put them in the narrative so the officer sees them.
+    const extra = [input.bank && `Bank: ${input.bank}`, input.utr && `UTR: ${input.utr}`].filter(Boolean).join(". ");
+    const sub = TO_API[input.subcategory];
+    const a = await http<ApiComplaint>("/complaints", {
+      method: "POST",
+      body: JSON.stringify({
+        narrative: extra ? `${input.story.trim()}\n\n${extra}.` : input.story.trim(),
+        language: input.language,
+        category: undefined,
+        subcategory: sub,
+        ai_confidence: input.ai_confidence,
+        category_overridden: false,
+        amount_lost: input.amount_lost,
+        transaction_at: input.txn_time ? new Date(input.txn_time).toISOString() : null,
+        entities,
+        evidence_ids: [],
+      }),
+    });
+    saveExtra(a.ack_no, { story: input.story, evidence: input.evidence, citizen: input.citizen, bank: input.bank, utr: input.utr });
+    return toComplaint(a);
+  }
   await delay(700);
   return store.createComplaintMock(input);
+}
+
+async function idFor(ack: string): Promise<number | null> {
+  if (!ackToId.has(ack)) await listMyComplaints();
+  return ackToId.get(ack) ?? null;
 }
 
 export async function getComplaint(ack: string): Promise<Complaint | null> {
   if (BASE) {
     try {
-      return await http<Complaint>(`/complaints/${encodeURIComponent(ack)}`);
+      const id = await idFor(ack.trim().toUpperCase());
+      return id == null ? null : toComplaint(await http<ApiComplaint>(`/complaints/${id}`));
     } catch {
       return null;
     }
@@ -115,37 +417,102 @@ export async function getComplaint(ack: string): Promise<Complaint | null> {
 }
 
 export async function listMyComplaints(phone?: string): Promise<Complaint[]> {
-  if (BASE) return http(`/complaints${phone ? `?phone=${encodeURIComponent(phone)}` : ""}`);
+  // The API scopes the list to the signed-in citizen, so the phone filter is mock-only.
+  if (BASE) return (await http<ApiComplaint[]>("/complaints")).map(toComplaint);
   return store.listComplaintsMock(phone);
 }
 
 export async function requestEscalation(ack: string, reason: string): Promise<Complaint> {
-  if (BASE) return http(`/complaints/${encodeURIComponent(ack)}/escalate`, { method: "POST", body: JSON.stringify({ reason }) });
+  if (BASE) {
+    const id = await idFor(ack);
+    if (id == null) throw new Error("Complaint not found");
+    return toComplaint(await http<ApiComplaint>(`/complaints/${id}/escalate`, { method: "POST", body: JSON.stringify({ reason }) }));
+  }
   return store.requestEscalationMock(ack, reason);
 }
 
+/** The API has no call-back endpoint yet: the request is remembered on this device. */
 export async function requestCallback(ack: string): Promise<Complaint> {
-  if (BASE) return http(`/complaints/${encodeURIComponent(ack)}/callback`, { method: "POST" });
+  if (BASE) {
+    saveExtra(ack, { callback: true });
+    const c = await getComplaint(ack);
+    if (!c) throw new Error("Complaint not found");
+    return c;
+  }
   return store.requestCallbackMock(ack);
 }
 
 export async function getNotifications(ack?: string): Promise<Notification[]> {
-  if (BASE) return http(`/notifications${ack ? `?ack_no=${encodeURIComponent(ack)}` : ""}`);
+  if (BASE) {
+    const id = ack ? await idFor(ack) : null;
+    const rows = await http<{ id: number; complaint_id: number | null; channel: string; message: string; created_at: string }[]>("/notifications");
+    const idToAck = new Map([...ackToId].map(([k, v]) => [v, k]));
+    return rows
+      .filter((n) => !ack || n.complaint_id === id)
+      .map((n) => ({
+        id: String(n.id),
+        at: utc(n.created_at),
+        channel: (["sms", "whatsapp", "email"].includes(n.channel) ? n.channel : "sms") as Notification["channel"],
+        ack_no: (n.complaint_id != null && idToAck.get(n.complaint_id)) || ack || "",
+        text: n.message,
+      }));
+  }
   return store.getNotifications(ack);
 }
 
+/** Uses the server's rule when the data came from the API, the mock's otherwise. */
+export function canCitizenEscalate(c: Complaint): ReturnType<typeof store.canCitizenEscalate> {
+  if (c.server_can_escalate === undefined) return store.canCitizenEscalate(c);
+  if (c.server_can_escalate) return { ok: true, code: "", reason: "" };
+  if (c.status === "closed") return { ok: false, code: "closed", reason: "" };
+  if (c.level >= 4) return { ok: false, code: "top", reason: "" };
+  if (c.citizen_escalations.includes(c.level)) return { ok: false, code: "already", reason: "" };
+  return { ok: false, code: "wait", reason: "" };
+}
+
+// ------------------------------------------------------------------ scam checker (C1, C2)
+
 export async function scamCheck(input: string): Promise<ScamCheckResult> {
-  if (BASE) return http("/scam-check", { method: "POST", body: JSON.stringify({ input }) });
+  if (BASE) {
+    const r = await http<{
+      verdict: "safe" | "suspicious" | "reported_scam";
+      reasons: string[];
+      identifiers: { type: EntityType; value: string; verdict: "safe" | "suspicious" | "reported_scam"; report_count: number; reasons: string[] }[];
+    }>("/checker/check", { method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER });
+    const v = (x: string): Verdict => (x === "reported_scam" ? "reported" : (x as Verdict));
+    // Per-identifier reasons come back prefixed with "<value>: "; the rest are message-level signals.
+    const prefixed = (s: string) => r.identifiers.some((i) => s.startsWith(`${i.value}: `));
+    return {
+      verdict: v(r.verdict),
+      summary: "",
+      checks: r.identifiers.map((i) => ({ entity: { type: i.type, value: i.value }, verdict: v(i.verdict), reasons: i.reasons, report_count: i.report_count })),
+      message_signals: r.reasons.filter((s) => !prefixed(s) && !s.startsWith("Nothing matched")),
+    };
+  }
   await delay(500);
   return runScamCheck(input);
 }
 
+/** The API has no Report Suspect endpoint yet: the report is kept on this device. */
 export async function reportSuspect(entity: Entity, note: string): Promise<void> {
-  if (BASE) {
-    await http("/suspects/report", { method: "POST", body: JSON.stringify({ ...entity, note }) });
-    return;
-  }
+  void note;
   reportSuspectLocal(entity);
 }
 
-export { canCitizenEscalate, getDemo, setDemo, seedDemoCase, resetMock } from "./mock/store";
+// ------------------------------------------------------------------ demo mode
+
+export const getDemo = store.getDemo;
+
+/** Saves the setting locally and, with the back end, switches the server's demo clock too. */
+export function setDemo(d: DemoSettings) {
+  store.setDemo(d);
+  if (BASE) {
+    http("/admin/demo-mode", {
+      method: "PUT",
+      as: DEMO_ADMIN,
+      body: JSON.stringify({ enabled: d.enabled, seconds_per_hour: d.secondsPerHour }),
+    }).catch(() => undefined);
+  }
+}
+
+export { seedDemoCase, resetMock } from "./mock/store";
