@@ -11,13 +11,13 @@ from sqlalchemy.orm import Session
 
 from app.ai.extractor import normalise
 from app.clock import utcnow
-from app.domain.cases import create_complaint
+from app.domain.cases import create_complaint, escalate, officer_action
 from app.domain.sla import DEFAULT_SLA
-from app.enums import Role
+from app.enums import ActionCode, Role
 from app.models import Complaint, District, Notification, SlaPolicy, State, Station, Suspect, User
 
-STATES = ("Maharashtra", "Tamil Nadu", "Karnataka")
-DISTRICTS = ("Nashik", "Mumbai", "Chennai", "Coimbatore", "Bengaluru", "Mysuru")
+STATES = ("Maharashtra", "Karnataka", "Delhi")
+DISTRICTS = ("Nashik", "Mumbai", "Bengaluru", "Mysuru", "New Delhi", "South Delhi")
 
 
 def _get_or_add(db: Session, model, lookup: dict, **values):
@@ -40,11 +40,16 @@ def seed_demo(db: Session, now: datetime | None = None) -> dict[str, int]:
     stations = []
     for district in districts:
         for locality in ("Central", "East"):
+            name = f"Cyber Cell, {district.name} {locality}"
+            if district.name == "Nashik" and locality == "Central":
+                name = "Cyber Cell, Nashik"
+            if district.name == "Mumbai" and locality == "Central":
+                name = "Cyber Cell, Ghatkopar"
             stations.append(
                 _get_or_add(
                     db,
                     Station,
-                    {"name": f"Cyber Cell, {district.name} {locality}", "district_id": district.id},
+                    {"name": name, "district_id": district.id},
                 )
             )
 
@@ -55,7 +60,7 @@ def seed_demo(db: Session, now: datetime | None = None) -> dict[str, int]:
         _get_or_add(
             db,
             User,
-            {"name": f"Demo IO {i + 1:02d}", "role": Role.IO},
+            {"name": "SI Patil" if i == 0 else f"Demo IO {i + 1:02d}", "role": Role.IO},
             station_id=station.id,
             district_id=district.id,
             state_id=district.state_id,
@@ -66,7 +71,7 @@ def seed_demo(db: Session, now: datetime | None = None) -> dict[str, int]:
         _get_or_add(
             db,
             User,
-            {"name": f"Demo SHO {i + 1:02d}", "role": Role.SHO},
+            {"name": "PI Deshmukh" if i == 0 else f"Demo SHO {i + 1:02d}", "role": Role.SHO},
             station_id=station.id,
             district_id=district.id,
             state_id=district.state_id,
@@ -75,7 +80,7 @@ def seed_demo(db: Session, now: datetime | None = None) -> dict[str, int]:
         _get_or_add(
             db,
             User,
-            {"name": f"Demo SP {i + 1:02d}", "role": Role.SP},
+            {"name": f"SP {district.name}", "role": Role.SP},
             district_id=district.id,
             state_id=district.state_id,
         )
@@ -83,21 +88,23 @@ def seed_demo(db: Session, now: datetime | None = None) -> dict[str, int]:
         _get_or_add(
             db,
             User,
-            {"name": f"Demo State Nodal {i + 1:02d}", "role": Role.STATE_NODAL},
+            {
+                "name": "State Nodal MH" if i == 0 else f"Demo State Nodal {i + 1:02d}",
+                "role": Role.STATE_NODAL,
+            },
             state_id=state.id,
         )
-    _get_or_add(db, User, {"name": "Demo I4C Admin", "role": Role.I4C_ADMIN})
-    _get_or_add(db, User, {"name": "Demo Bank Officer", "role": Role.BANK})
+    _get_or_add(db, User, {"name": "I4C Admin", "role": Role.I4C_ADMIN})
+    _get_or_add(db, User, {"name": "SBI Fraud Desk", "role": Role.BANK})
     ramesh = _get_or_add(
         db,
         User,
-        {"name": "Demo Ramesh", "role": Role.CITIZEN},
-        phone="+919000000001",
+        {"name": "Ramesh", "role": Role.CITIZEN},
+        phone="9876543210",
+        station_id=stations[0].id,
         preferred_language="mr",
     )
-    priya = _get_or_add(
-        db, User, {"name": "Demo Priya", "role": Role.CITIZEN}, phone="+919000000002"
-    )
+    priya = _get_or_add(db, User, {"name": "Priya", "role": Role.CITIZEN}, phone="9000000002")
     for (level, phase), (normal, golden) in DEFAULT_SLA.items():
         _get_or_add(
             db,
@@ -133,7 +140,10 @@ def seed_demo(db: Session, now: datetime | None = None) -> dict[str, int]:
             amount_lost=amount,
             transaction_at=created,
             station_id=stations[i % 12].id,
-            entities=[("upi", "demo-job-scam@upi" if i % 5 == 1 else "demo-fake-kyc@upi")],
+            entities=[
+                ("upi", "hr.jobs.pay@axl" if i % 5 == 1 else "kycupdate.help@ybl"),
+                ("txn_id", f"43129876{i:04d}"),
+            ],
             now=created,
         )
         old_ack = complaint.ack_no
@@ -143,8 +153,35 @@ def seed_demo(db: Session, now: datetime | None = None) -> dict[str, int]:
             select(Notification).where(Notification.complaint_id == complaint.id)
         ):
             notification.message = notification.message.replace(old_ack, ack)
+        if i > 0 and i % 10 in (1, 2):
+            for step in range(i % 10):
+                escalate(
+                    db,
+                    complaint,
+                    created + timedelta(hours=step + 1),
+                    reason="Synthetic demo SLA breach",
+                    breach=True,
+                )
+        elif i > 0 and i % 10 == 3:
+            officer = db.get(User, complaint.owner_id)
+            officer_action(
+                db,
+                complaint,
+                officer,
+                ActionCode.BANK_CONTACTED,
+                "Synthetic demo: bank contacted",
+                created + timedelta(minutes=1),
+            )
+            officer_action(
+                db,
+                complaint,
+                officer,
+                ActionCode.CLOSE,
+                "Synthetic demo: resolved",
+                created + timedelta(minutes=2),
+            )
 
-    suspects = [("upi", "demo-job-scam@upi", 14), ("upi", "demo-fake-kyc@upi", 23)]
+    suspects = [("upi", "hr.jobs.pay@axl", 14), ("upi", "kycupdate.help@ybl", 23)]
     for i in range(198):
         kind = ("upi", "phone", "url")[i % 3]
         value = {
@@ -182,6 +219,19 @@ def main() -> None:
     with SessionLocal.begin() as db:
         counts = seed_demo(db)
     print(f"Synthetic demo fixtures ready: {counts}")
+    with SessionLocal() as db:
+        for name in (
+            "Ramesh",
+            "Priya",
+            "SI Patil",
+            "PI Deshmukh",
+            "SP Nashik",
+            "State Nodal MH",
+            "I4C Admin",
+            "SBI Fraud Desk",
+        ):
+            user = db.scalar(select(User).where(User.name == name))
+            print(f"{name}: X-Demo-User: {user.id}")
 
 
 if __name__ == "__main__":

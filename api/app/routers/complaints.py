@@ -14,9 +14,11 @@ from app.clock import utcnow
 from app.db import get_db
 from app.domain import cases
 from app.enums import Role
-from app.models import Complaint, Evidence, Station, User
+from app.models import Complaint, Evidence, User
+from app.rate_limit import complaint_limit
 from app.routers.errors import domain_errors
 from app.schemas import ComplaintCreate, ComplaintOut, EscalationRequest, InfoReply
+from app.station_routing import choose_station
 from app.views import citizen_complaint
 
 router = APIRouter(prefix="/complaints", tags=["complaints"])
@@ -30,10 +32,18 @@ def _own_complaint(db: Session, complaint_id: int, user: User) -> Complaint:
     return c
 
 
-@router.post("", response_model=ComplaintOut, status_code=201)
+@router.post("", response_model=ComplaintOut, status_code=201, dependencies=[Depends(complaint_limit)])
 async def create_complaint(
     body: ComplaintCreate, db: Session = Depends(get_db), user: User = Depends(citizen_only)
 ):
+    evidence = []
+    if body.evidence_ids:
+        evidence = list(db.scalars(select(Evidence).where(Evidence.id.in_(body.evidence_ids))
+                                   .with_for_update()))
+        if len(evidence) != len(set(body.evidence_ids)) or any(
+            ev.uploaded_by_id != user.id or ev.complaint_id is not None for ev in evidence
+        ):
+            raise HTTPException(404, "Evidence not found or already attached")
     if body.subcategory and body.subcategory in SUB_TO_CATEGORY:
         ai = None
         category, subcategory = SUB_TO_CATEGORY[body.subcategory], body.subcategory
@@ -47,12 +57,8 @@ async def create_complaint(
     entities = {(e.type.value, extractor.normalise(e.type, e.value)) for e in body.entities}
     entities |= set(extractor.extract_entities(body.narrative))
 
-    station_id = body.station_id or user.station_id
-    if station_id is None or db.get(Station, station_id) is None:
-        # TODO(codex): route by citizen pincode/district. For now, the first station.
-        station_id = db.scalar(select(Station.id).order_by(Station.id).limit(1))
-    if station_id is None:
-        raise HTTPException(503, "no police stations configured; run the seed script")
+    station_id = choose_station(db, user, station_id=body.station_id,
+                                district_id=body.district_id, pincode=body.pincode)
 
     now = utcnow()
     transaction_at = body.transaction_at
@@ -65,10 +71,8 @@ async def create_complaint(
         category_overridden=body.category_overridden, amount_lost=float(amount),
         transaction_at=transaction_at, station_id=station_id, entities=sorted(entities), now=now,
     )
-    if body.evidence_ids:
-        for ev in db.scalars(select(Evidence).where(Evidence.id.in_(body.evidence_ids))).all():
-            if ev.complaint_id is None:
-                ev.complaint_id = c.id
+    for ev in evidence:
+        ev.complaint_id = c.id
     db.commit()
     db.refresh(c)
     return citizen_complaint(db, c, now)

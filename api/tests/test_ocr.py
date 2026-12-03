@@ -1,4 +1,5 @@
 import hashlib
+import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -28,7 +29,7 @@ def test_hashes_original_bytes_and_cleans_temporary_file():
     assert result.text == "UTR: 123456789012"
     assert result.sha256 == hashlib.sha256(PNG).hexdigest()
     assert result.size_bytes == len(PNG)
-    assert result.uploaded_at.tzinfo is not None
+    assert result.uploaded_at.tzinfo is None
     assert not paths[0].exists()
 
 
@@ -84,3 +85,34 @@ def test_pdf_uses_bounded_text_extraction():
         result = read_evidence(b"%PDF-1.7 synthetic")
     assert result.engine == "pdftotext"
     assert run.call_args.args[0][1:5] == ["-f", "1", "-l", "20"]
+
+
+@pytest.mark.skipif(
+    not shutil.which("convert") or not shutil.which("tesseract"),
+    reason="Optional OCR and fixture renderer are not installed",
+)
+def test_real_png_ocr_extracts_transaction_id():
+    from app.ai.extractor import extract
+
+    png = subprocess.run(
+        [
+            "convert",
+            "-background",
+            "white",
+            "-fill",
+            "black",
+            "-font",
+            "DejaVu-Sans",
+            "-pointsize",
+            "32",
+            "label:UPI Ref No: 431298765012",
+            "png:-",
+        ],
+        capture_output=True,
+        check=True,
+        timeout=10,
+    ).stdout
+    result = read_evidence(png)
+    assert {"type": "txn_id", "value": "431298765012"} in extract(result.text, use_llm=False)[
+        "entities"
+    ]

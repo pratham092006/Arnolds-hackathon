@@ -50,6 +50,9 @@ class Status(StrEnum):
 
 
 class ActionCode(StrEnum):
+    BANK_HOLD_UPDATE = "bank_hold_update"
+    LOW_RATING_REVIEW = "low_rating_review"
+    FEEDBACK = "feedback"
     # Officer actions that count as a real reply (rule 1) when they carry a note
     ACKNOWLEDGE = "acknowledge"
     BANK_CONTACTED = "bank_contacted"
