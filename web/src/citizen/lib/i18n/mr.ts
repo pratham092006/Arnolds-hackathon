@@ -263,6 +263,10 @@ export const mr: Dict = {
   info_reply_ph: "तुमचे उत्तर येथे लिहा",
   info_send: "उत्तर पाठवा",
   info_short: "कृपया किमान काही शब्द लिहा.",
+  trend_title: "या आठवड्यातील सामान्य स्कॅम",
+  trend_sub: "गेल्या 7 दिवसांत या प्लॅटफॉर्मवर लोकांनी काय नोंदवले, आणि सुरक्षित कसे राहावे.",
+  trend_count: "{n} तक्रारी",
+  trend_check: "संशयास्पद संदेश आला? तपासा",
 };
 
 /** Fixed content keyed by the English source text. */
@@ -294,6 +298,10 @@ export const mrContent: Content = {
   "Unauthorised Access / Data Breach": "अनधिकृत प्रवेश / डेटा चोरी",
   "Cryptocurrency Fraud": "क्रिप्टोकरन्सी फसवणूक",
   "Other": "इतर",
+  "Open your bank's official app to check KYC requests.": "KYC विनंत्या तपासण्यासाठी तुमच्या बँकेचे अधिकृत ॲप उघडा.",
+  "Receiving money never requires entering your UPI PIN.": "पैसे मिळवण्यासाठी कधीही UPI PIN टाकावा लागत नाही.",
+  "Verify the employer before paying any recruitment fee.": "भरती शुल्क भरण्यापूर्वी नियोक्त्याची खात्री करा.",
+  "Verify requests independently through official channels.": "विनंत्यांची खात्री नेहमी अधिकृत माध्यमांतून स्वतः करा.",
   "E-commerce / Online Shopping Fraud": "ई-कॉमर्स / ऑनलाइन खरेदी फसवणूक",
   "Lottery / Gift Scam": "लॉटरी / भेटवस्तू स्कॅम",
   "SIM Swap / OTP Fraud": "सिम स्वॅप / OTP फसवणूक",

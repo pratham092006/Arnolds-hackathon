@@ -263,6 +263,10 @@ export const bn: Dict = {
   info_reply_ph: "আপনার উত্তর এখানে লিখুন",
   info_send: "উত্তর পাঠান",
   info_short: "অনুগ্রহ করে অন্তত কয়েকটি শব্দ লিখুন।",
+  trend_title: "এই সপ্তাহের সাধারণ প্রতারণা",
+  trend_sub: "গত 7 দিনে এই প্ল্যাটফর্মে মানুষ কী রিপোর্ট করেছে, এবং কীভাবে নিরাপদ থাকবেন।",
+  trend_count: "{n}টি রিপোর্ট",
+  trend_check: "সন্দেহজনক বার্তা পেয়েছেন? যাচাই করুন",
 };
 
 /** Fixed content keyed by the English source text. */
@@ -294,6 +298,10 @@ export const bnContent: Content = {
   "Unauthorised Access / Data Breach": "অননুমোদিত প্রবেশ / ডেটা চুরি",
   "Cryptocurrency Fraud": "ক্রিপ্টোকারেন্সি প্রতারণা",
   "Other": "অন্যান্য",
+  "Open your bank's official app to check KYC requests.": "KYC অনুরোধ যাচাই করতে আপনার ব্যাংকের অফিসিয়াল অ্যাপ খুলুন।",
+  "Receiving money never requires entering your UPI PIN.": "টাকা পেতে কখনও UPI PIN দিতে হয় না।",
+  "Verify the employer before paying any recruitment fee.": "নিয়োগ ফি দেওয়ার আগে নিয়োগকর্তাকে যাচাই করুন।",
+  "Verify requests independently through official channels.": "অনুরোধগুলি সবসময় অফিসিয়াল মাধ্যমে নিজে যাচাই করুন।",
   "E-commerce / Online Shopping Fraud": "ই-কমার্স / অনলাইন কেনাকাটা প্রতারণা",
   "Lottery / Gift Scam": "লটারি / উপহার প্রতারণা",
   "SIM Swap / OTP Fraud": "সিম সোয়াপ / OTP প্রতারণা",

@@ -1,11 +1,18 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, FileText, IndianRupee, Phone, Search, ShieldAlert, Timer } from "lucide-react";
+import { AlertTriangle, ArrowRight, FileText, IndianRupee, Lightbulb, Phone, Search, ShieldAlert, Timer, TrendingUp } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
+import { getTrends, type Trend } from "@/citizen/lib/api";
 
 export default function Home() {
-  const { t } = useApp();
+  const { t, tx } = useApp();
+  const [trends, setTrends] = useState<Trend[]>([]);
+
+  useEffect(() => {
+    getTrends().then(setTrends).catch(() => setTrends([]));
+  }, []);
 
   const cards = [
     { href: "/report?lost=1", icon: IndianRupee, title: t("card_lost_title"), sub: t("card_lost_sub"), tone: "bg-red-600 text-white hover:bg-red-700", iconTone: "bg-white/20" },
@@ -40,7 +47,7 @@ export default function Home() {
                 <Icon size={22} aria-hidden />
               </span>
               <span className="text-lg font-semibold leading-snug">{title}</span>
-              <span className="text-sm opacity-80">{sub}</span>
+              <span className={`text-sm ${href.includes("lost") ? "" : "opacity-80"}`}>{sub}</span>
               <ArrowRight size={18} className="mt-auto transition group-hover:translate-x-1" aria-hidden />
             </Link>
           ))}
@@ -54,6 +61,38 @@ export default function Home() {
           </a>
         </div>
 
+        {trends.length > 0 && (
+          <section className="mt-10" aria-labelledby="trend-h">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                <h2 id="trend-h" className="text-xl font-bold text-navy-900 flex items-center gap-2">
+                  <TrendingUp size={20} className="text-red-600" aria-hidden /> {t("trend_title")}
+                </h2>
+                <p className="text-sm text-slate-600 mt-1">{t("trend_sub")}</p>
+              </div>
+              <Link href="/check" className="text-sm font-semibold text-navy-700 hover:underline inline-flex items-center gap-1">
+                {t("trend_check")} <ArrowRight size={14} aria-hidden />
+              </Link>
+            </div>
+            <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {trends.map((tr, i) => (
+                <li key={tr.label} className="card p-4 flex gap-3">
+                  <span className="grid place-items-center h-8 w-8 shrink-0 rounded-full bg-red-50 text-red-700 font-bold text-sm" aria-hidden>
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-navy-900 leading-snug">{tx(tr.label)}</p>
+                    {tr.count != null && <p className="text-xs text-slate-600">{t("trend_count", { n: tr.count })}</p>}
+                    <p className="mt-2 text-sm text-slate-700 flex gap-1.5">
+                      <Lightbulb size={16} className="shrink-0 mt-0.5 text-saffron-600" aria-hidden /> {tx(tr.tip)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
         <dl className="mt-10 grid grid-cols-3 gap-4 text-center">
           {[
             ["< 5 min", t("stat_time")],
@@ -63,7 +102,7 @@ export default function Home() {
             <div key={l} className="card p-4">
               <dt className="sr-only">{l}</dt>
               <dd className="text-2xl sm:text-3xl font-bold text-navy-800">{v}</dd>
-              <dd className="text-xs sm:text-sm text-slate-500 mt-1">{l}</dd>
+              <dd className="text-xs sm:text-sm text-slate-600 mt-1">{l}</dd>
             </div>
           ))}
         </dl>

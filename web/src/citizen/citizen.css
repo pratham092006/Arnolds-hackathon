@@ -27,7 +27,7 @@ html[data-contrast="high"] button {
 html[data-contrast="high"] a {
   text-decoration: underline;
 }
-html[data-contrast="high"] .text-slate-500,
+html[data-contrast="high"] .text-slate-600,
 html[data-contrast="high"] .text-slate-600 {
   color: #000 !important;
 }
