@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Building2, Landmark, ListChecks, LogOut, ShieldAlert, UserCog } from "lucide-react";
+import { Bell, Building2, Gavel, Landmark, ListChecks, LogOut, ShieldAlert, UserCog } from "lucide-react";
 import { call, DEMO_PERSONAS, getPersona, ROLE_LABEL, setPersona as savePersona, SUPERVISORS, type Me, type Note, type OfficerOut } from "./api";
 
 interface Ctx {
@@ -155,7 +155,12 @@ export function OfficerShell({ children }: { children: ReactNode }) {
       ? [{ href: "/bank", label: "Hold requests", icon: Landmark }]
       : [
           { href: "/officer", label: "My queue", icon: ListChecks },
-          ...(SUPERVISORS.includes(me.role) ? [{ href: "/officer/escalations", label: "Escalations", icon: ShieldAlert }] : []),
+          ...(SUPERVISORS.includes(me.role)
+            ? [
+                { href: "/officer/escalations", label: "Escalations", icon: ShieldAlert },
+                { href: "/officer/accountability", label: "Accountability", icon: Gavel },
+              ]
+            : []),
         ];
 
   return (

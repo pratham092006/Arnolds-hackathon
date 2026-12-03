@@ -9,6 +9,7 @@ import {
   type Evidence, type OfficerCase, type OfficerOut,
 } from "@/officer/api";
 import { Countdown } from "@/officer/Countdown";
+import { ReportCard } from "@/officer/ReportCard";
 import { useOfficer } from "@/officer/Shell";
 
 const ENTITY: Record<string, string> = { upi: "UPI ID", phone: "Phone", url: "Link", account: "Account", txn_id: "Transaction / UTR", email: "Email" };
@@ -179,6 +180,16 @@ export default function CasePage() {
             )}
           </section>
 
+          {c.escalation_reports.length > 0 && (
+            <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="reports-h">
+              <h2 id="reports-h" className="font-semibold text-navy-900">Missed-deadline reports ({c.escalation_reports.length})</h2>
+              <p className="text-sm text-slate-600">Filed automatically each time this case escalated. Permanent: they cannot be edited or deleted.</p>
+              <div className="mt-3 space-y-3">
+                {[...c.escalation_reports].reverse().map((r) => <ReportCard key={r.id} r={r} />)}
+              </div>
+            </section>
+          )}
+
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-semibold text-navy-900">Case history (append-only)</h2>
             <ol className="mt-3 space-y-3">
@@ -199,7 +210,7 @@ export default function CasePage() {
         <aside className="space-y-5">
           <section className="rounded-xl border-2 border-navy-200 bg-white p-5">
             <h2 className="font-semibold text-navy-900">Take action</h2>
-            {!mine && <p className="mt-1 text-sm text-saffron-600">You are not the current owner ({c.owner_name}). The API decides if you may act.</p>}
+            {!mine && <p className="mt-1 text-sm text-amber-800">You are not the current owner ({c.owner_name}). The API decides if you may act.</p>}
             {c.status === "closed" ? (
               <p className="mt-2 text-sm text-slate-700">This case is closed.</p>
             ) : (

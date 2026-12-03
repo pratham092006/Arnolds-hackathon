@@ -11,10 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import mailer
-from app.ai.taxonomy import LABELS
 from app.clock import policy_days, runtime
 from app.config import settings
-from app.domain import sla
+from app.domain import accountability, sla
 from app.domain.notify import notify
 from app.domain.routing import in_jurisdiction, owner_label, resolve_owner
 from app.domain.state_machine import OFFICER_ACTIONS, next_status
@@ -316,6 +315,7 @@ def escalate(
     if c.level >= Level.L4_I4C:
         return False
     prev_owner, from_level = c.owner_id, c.level
+    draft = accountability.snapshot(db, c, now)  # before the owner changes
 
     if breach:  # rule 8: the breach is charged to the owner who missed it
         _event(db, c, ActionCode.SLA_BREACH, now, note=reason)
@@ -333,15 +333,17 @@ def escalate(
     label = LEVEL_LABEL[Level(c.level)]
     notify(db, c.citizen_id, f"Your complaint {c.ack_no} has been escalated to {label}. "
            f"Reason: {reason}", c.id)
-    notify(db, c.owner_id, f"ESCALATED to you: {c.ack_no} ({c.subcategory}). {reason}",
-           c.id, channel="inapp")
-    if c.level == Level.L2_DISTRICT_SP:
-        _email_l2_alert(db, c, reason, now)
+    # The new owner and the officer who missed it are told by the report itself.
+    kind = accountability.KIND_BREACH if breach else accountability.KIND_CITIZEN
+    report = accountability.file_report(db, c, draft, now, kind=kind, reason=reason)
+    if c.level >= Level.L2_DISTRICT_SP:
+        _email_escalation(db, c, now, report.report_text)
     return True
 
 
-def _email_l2_alert(db: Session, c: Complaint, reason: str, now: datetime) -> None:
-    """Real email when a case reaches the District SP (L2). No citizen PII leaves the system."""
+def _email_escalation(db: Session, c: Complaint, now: datetime, report: str) -> None:
+    """Real email when a case reaches District SP (L2) or above, with the missed-deadline
+    report. No citizen PII leaves the system."""
     to = settings.l2_alert_email
     if not to:
         return
@@ -351,18 +353,18 @@ def _email_l2_alert(db: Session, c: Complaint, reason: str, now: datetime) -> No
         mins = max(0, int((c.sla_due_at - now).total_seconds() // 60))
         left = f"{mins // 60} h {mins % 60} min" if not runtime.demo_mode else f"{mins} SLA-min (demo)"
     gh = "YES - money may still be recoverable" if c.golden_hour else "no"
-    subject = f"[Cyber Suraksha] L2 escalation: {c.ack_no}{' - GOLDEN HOUR' if c.golden_hour else ''}"
+    level = f"L{c.level} {LEVEL_LABEL[Level(c.level)]}"
+    subject = (f"[Cyber Suraksha] Escalated to {level}: {c.ack_no}"
+               f"{' - GOLDEN HOUR' if c.golden_hour else ''}")
     body = "\n".join([
-        f"Complaint {c.ack_no} has been escalated to District SP Cyber (L2).",
+        f"Complaint {c.ack_no} has been escalated to {level}.",
         "",
-        f"Reason:        {reason}",
         f"Now owned by:  {owner.name if owner else 'unassigned'}",
-        f"Crime type:    {LABELS.get(c.subcategory, c.subcategory)}",
-        f"Amount lost:   Rs {c.amount_lost:,.0f}",
         f"Golden Hour:   {gh}",
         f"Time to act:   {left or 'n/a'}",
-        "",
         f"Open the case: {settings.web_base_url.rstrip('/')}/officer/cases/{c.id}",
+        "",
+        report,
         "",
         "Citizen details are only visible in the officer console.",
         "Cyber Suraksha 2.0 (hackathon demo, not an official government service)",

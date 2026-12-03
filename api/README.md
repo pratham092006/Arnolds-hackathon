@@ -62,15 +62,17 @@ Use a disposable database: that test creates tables, roles and synthetic data.
 
 ## PostgreSQL / Supabase hardening
 
-Bootstrap ORM tables first, then review and apply `db/migrations/001_hardening.sql`
-as database owner through the Supabase SQL editor or:
+Bootstrap ORM tables first, then review and apply the migrations in `db/migrations/` in
+order, as database owner, through the Supabase SQL editor or:
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/001_hardening.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/002_escalation_reports.sql
 ```
 
 psql needs a `postgresql://` URL without SQLAlchemy's `+psycopg`. The migration
-adds an append-only audit trigger and read policies for citizens and officers.
+adds an append-only audit trigger and read policies for citizens and officers; 002 does the
+same for the missed-deadline reports (officers only).
 Direct client writes are revoked so state changes go through FastAPI.
 
 Populate `users.auth_uid` with each Supabase Auth UUID through trusted administration.
