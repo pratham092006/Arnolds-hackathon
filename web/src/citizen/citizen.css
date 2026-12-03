@@ -55,10 +55,13 @@ html[data-low-bandwidth="true"] *::after {
   }
 }
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+/* In the components layer so Tailwind utilities (e.g. bg-red-600) can override it. */
+@layer components {
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+  }
 }
 
 :focus-visible {
@@ -92,4 +95,9 @@ html[data-low-bandwidth="true"] *::after {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+/* Script fallbacks for the 7 supported languages. */
+body {
+  font-family: var(--font-sans), "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", sans-serif;
 }
