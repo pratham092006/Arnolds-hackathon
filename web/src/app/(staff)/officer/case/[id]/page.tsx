@@ -109,7 +109,7 @@ function CaseDetails({ caseId }: { caseId: number }) {
                     <span className="font-medium">{ev.file_name ?? `evidence-${ev.id}`}</span>
                     <span className="text-xs text-slate-500">{ev.size_bytes ? `${Math.ceil(ev.size_bytes / 1024)} KB · ` : ""}{utc(ev.uploaded_at).toLocaleString("en-IN")}</span>
                     <code className="text-xs text-slate-500" title={ev.sha256}>SHA-256 {ev.sha256.slice(0, 16)}…</code>
-                    <button onClick={() => openEvidence(persona.id, ev.id).catch((e) => setError(e.message))}
+                    <button onClick={() => openEvidence(persona.id, ev.id, ev.file_name).catch((e) => setError(e.message))}
                       className="ml-auto rounded-lg border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50">
                       Open (hash re-checked)
                     </button>

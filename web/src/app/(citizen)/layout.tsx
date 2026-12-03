@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 export default function CitizenLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <Providers>
-      <div className="min-h-screen flex flex-col">
+      <div className="citizen-shell min-h-screen flex flex-col">
         <PwaSupport />
         <Header />
         <main id="main" className="flex-1">

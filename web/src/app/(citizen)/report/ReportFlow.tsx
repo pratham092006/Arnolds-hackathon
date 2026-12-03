@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bot, CheckCircle2, ChevronLeft, Loader2, Pencil, Send, Sparkles, User } from "lucide-react";
+import { Bot, CheckCircle2, ChevronLeft, FileText, Loader2, Pencil, Send, Sparkles, User } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
 import { VoiceButton } from "@/citizen/components/VoiceButton";
 import { GoldenHourBanner } from "@/citizen/components/GoldenHourBanner";
@@ -611,14 +611,17 @@ export function ReportFlow() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <h1 className="text-2xl font-bold text-navy-900">{t("card_report_title")}</h1>
-        <span className="text-sm text-slate-600 tabular-nums">
-          {idx + 1} / {flow.length}
-        </span>
-      </div>
-      <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden mb-6" aria-hidden>
-        <div className="h-full bg-navy-600 transition-all" style={{ width: `${((idx + 1) / flow.length) * 100}%` }} />
+      <div className="page-intro mb-5 items-center">
+        <span className="page-intro-icon"><FileText size={21} aria-hidden /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-xl font-bold tracking-tight text-portal-ink sm:text-2xl">{t("card_report_title")}</h1>
+            <span className="text-sm font-semibold tabular-nums text-indigo-900">{idx + 1} / {flow.length}</span>
+          </div>
+          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-indigo-200" aria-hidden>
+            <div className="h-full rounded-full bg-portal-blue transition-all" style={{ width: `${((idx + 1) / flow.length) * 100}%` }} />
+          </div>
+        </div>
       </div>
 
       {resume && step === "story" && !d.story && (

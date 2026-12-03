@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
-// Security headers for every page (self-pentest finding). The microphone stays allowed for
-// our own origin because of voice input (A5).
+// Apply shared security headers and optionally proxy the local API for phones.
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -11,11 +10,19 @@ const securityHeaders = [
   { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
 ];
 
+const apiProxy = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
+  devIndicators: false,
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  ...(apiProxy && {
+    async rewrites() {
+      return [{ source: "/backend/:path*", destination: `${apiProxy}/:path*` }];
+    },
+  }),
 };
 
 export default nextConfig;

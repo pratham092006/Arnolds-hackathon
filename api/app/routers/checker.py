@@ -7,10 +7,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai import extractor, scam_check
+from app.ai.scam_assistant import assistant_reply
 from app.db import get_db
 from app.enums import EntityType, Verdict
 from app.models import Entity, Suspect
-from app.rate_limit import checker_limit
+from app.rate_limit import ai_limit, checker_limit
 from app.schemas import (
     AiCheck,
     AskRequest,
@@ -18,6 +19,8 @@ from app.schemas import (
     CheckRequest,
     CheckResponse,
     IdentifierVerdict,
+    ScamAssistantRequest,
+    ScamAssistantResponse,
 )
 
 router = APIRouter(prefix="/checker", tags=["scam-checker"], dependencies=[Depends(checker_limit)])
@@ -53,7 +56,10 @@ def url_reasons(url: str) -> list[str]:
 
 @router.post("/check", response_model=CheckResponse)
 def check(body: CheckRequest, db: Session = Depends(get_db)):
-    text = body.text
+    return _check_text(body.text, db)
+
+
+def _check_text(text: str, db: Session, *, use_ai: bool = True) -> CheckResponse:
     identifiers: list[IdentifierVerdict] = []
 
     for etype, value in extractor.extract_entities(text):
@@ -90,8 +96,8 @@ def check(body: CheckRequest, db: Session = Depends(get_db)):
         ))
 
     flags = [reason for pattern, reason in RED_FLAGS if re.search(pattern, text, re.IGNORECASE)]
-    # The AI answer is returned on its own (shown as a separate card), not mixed into `reasons`.
-    ai = scam_check.assess(text)
+    # Return the AI answer separately from rule and registry reasons.
+    ai = scam_check.assess(text) if use_ai else None
 
     if any(i.verdict == Verdict.REPORTED_SCAM for i in identifiers):
         verdict = Verdict.REPORTED_SCAM
@@ -118,3 +124,14 @@ def ask(body: AskRequest):
     if out is None:
         raise HTTPException(503, "The AI assistant is not available right now")
     return out
+
+
+@router.post("/assistant", response_model=ScamAssistantResponse, dependencies=[Depends(ai_limit)])
+def assistant(body: ScamAssistantRequest, db: Session = Depends(get_db)):
+    """Assess a user-selected screen excerpt and their follow-up messages."""
+    text = "\n".join([body.screen_text, *body.messages]).strip()
+    result = _check_text(text, db, use_ai=False)
+    guidance, question = assistant_reply(body, result)
+    return ScamAssistantResponse(
+        verdict=result.verdict, reasons=result.reasons, guidance=guidance, question=question,
+    )

@@ -5,8 +5,11 @@ What to do next (call 1930, block the card, ...) is fixed text in the web app, n
 output: safety steps and phone numbers must never be invented.
 """
 
+import json
 import logging
 import re
+from html import unescape
+from xml.sax.saxutils import escape
 
 from app.ai import language, llm
 
@@ -110,25 +113,31 @@ def assess(text: str) -> dict | None:
             "scam-check-v6",
             f"{SCAM_CHECK_SYSTEM}\n- Write scam_type, why and explanation in "
             f"{language.reply_instruction(text)}.",
-            f"<message>\n{text}\n</message>",
+            f"<message>\n{escape(text)}\n</message>",
             SCAM_CHECK_SCHEMA, max_tokens=700, meta=meta,
         )
-    except llm.LLMUnavailable as e:
-        log.warning("AI scam check unavailable, rules only: %s", e)
+    except (llm.LLMUnavailable, json.JSONDecodeError):
+        log.info("AI scam check unavailable, using rule and registry checks")
         return None
-    if result.get("risk") not in RISKS or not result.get("explanation"):
+    if not isinstance(result, dict) or result.get("risk") not in RISKS:
+        return None
+    explanation = result.get("explanation")
+    if not isinstance(explanation, str) or not explanation.strip():
         return None
     # Keep only quotes that really are in the message: the model must not put words in it.
+    # The model saw the message XML-escaped, so unescape its quotes before comparing.
     haystack = _squash(text)
-    flags = [{"quote": f["quote"].strip(), "why": f["why"].strip()}
+    flags = [{"quote": unescape(f["quote"]).strip(), "why": f["why"].strip()}
              for f in result.get("red_flags") or []
-             if isinstance(f, dict) and f.get("quote") and f.get("why")
-             and _squash(f["quote"]) in haystack][:MAX_FLAGS]
+             if isinstance(f, dict) and isinstance(f.get("quote"), str)
+             and isinstance(f.get("why"), str) and f["quote"].strip() and f["why"].strip()
+             and _squash(unescape(f["quote"])) in haystack][:MAX_FLAGS]
+    scam_type = result.get("scam_type")
     return {
         "risk": result["risk"],
-        "scam_type": (result.get("scam_type") or "").strip()[:80],
+        "scam_type": scam_type.strip()[:80] if isinstance(scam_type, str) else "",
         "red_flags": flags if result["risk"] != "low" else [],
-        "explanation": result["explanation"],
+        "explanation": explanation.strip(),
         "model": meta.get("backend", "unknown"),
     }
 
@@ -139,12 +148,12 @@ def ask(message: str, history: list[dict], question: str) -> dict | None:
     Returns {answer, model}, or None when no AI backend is available.
     """
     turns = "\n".join(
-        f"<{'you' if t['role'] == 'assistant' else 'person'}>\n{t['content']}\n"
+        f"<{'you' if t['role'] == 'assistant' else 'person'}>\n{escape(t['content'])}\n"
         f"</{'you' if t['role'] == 'assistant' else 'person'}>"
         for t in history
     )
-    user_text = (f"<message>\n{message}\n</message>\n<conversation>\n{turns}\n</conversation>\n"
-                 f"<question>\n{question}\n</question>")
+    user_text = (f"<message>\n{escape(message)}\n</message>\n<conversation>\n{turns}\n"
+                 f"</conversation>\n<question>\n{escape(question)}\n</question>")
     meta: dict = {}
     try:
         result = llm.structured(
@@ -152,8 +161,10 @@ def ask(message: str, history: list[dict], question: str) -> dict | None:
             f"{ASK_SYSTEM}\n- Answer in {language.reply_instruction(question)}.",
             user_text, ASK_SCHEMA, max_tokens=400, meta=meta, cache=False,
         )
-    except llm.LLMUnavailable as e:
+    except (llm.LLMUnavailable, json.JSONDecodeError) as e:
         log.warning("AI follow-up unavailable: %s", e)
         return None
-    answer = (result.get("answer") or "").strip()
-    return {"answer": answer, "model": meta.get("backend", "unknown")} if answer else None
+    answer = result.get("answer") if isinstance(result, dict) else None
+    if not isinstance(answer, str) or not answer.strip():
+        return None
+    return {"answer": answer.strip(), "model": meta.get("backend", "unknown")}

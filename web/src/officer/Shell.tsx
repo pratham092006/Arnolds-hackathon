@@ -43,7 +43,7 @@ function PersonaPicker({ onPick }: { onPick: (id: number) => void }) {
           <li key={p.id}>
             <button
               onClick={() => onPick(p.id)}
-              className="w-full text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-navy-500 hover:shadow-sm"
+              className="w-full text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-indigo-400 hover:bg-indigo-50 hover:shadow-sm"
             >
               <span className="flex items-center gap-2 font-semibold text-navy-900">
                 {p.role === "bank" ? <Landmark size={18} aria-hidden /> : <UserCog size={18} aria-hidden />} {p.name}
@@ -165,11 +165,11 @@ export function OfficerShell({ children }: { children: ReactNode }) {
 
   return (
     <OfficerCtx.Provider value={{ me, switchTo }}>
-      <div className="min-h-screen flex flex-col bg-slate-50">
-        <header className="bg-navy-900 text-white">
+      <div className="min-h-screen flex flex-col bg-portal-mist">
+        <header className="border-b-2 border-indigo-400 bg-portal-ink text-white shadow-sm">
           <div className="mx-auto max-w-7xl px-4 h-14 flex items-center gap-4">
             <Link href={me?.role === "bank" ? "/bank" : "/officer"} className="flex items-center gap-2 font-semibold">
-              <Building2 size={20} aria-hidden /> Cyber Suraksha <span className="hidden sm:inline text-navy-100 font-normal">· Officer console</span>
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500"><Building2 size={17} aria-hidden /></span> Cyber Suraksha <span className="hidden sm:inline text-navy-100 font-normal">· Officer console</span>
             </Link>
             <nav className="flex gap-1 text-sm" aria-label="Officer">
               {nav.map(({ href, label, icon: Icon }) => (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertOctagon, AlertTriangle, CheckCircle2, ImageUp, Flag, Loader2, Search, ShieldCheck } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
@@ -35,6 +35,7 @@ const STYLE: Record<Verdict, { box: string; icon: React.ReactNode; title: TKey }
 function summaryOf(res: ScamCheckResult, t: (k: TKey, v?: Record<string, string | number>) => string): string {
   if (res.verdict === "reported") {
     const top = [...res.checks].filter((c) => c.verdict === "reported").sort((a, b) => b.report_count - a.report_count)[0];
+    if (!top) return t("sum_suspicious");
     const what: TKey = top.entity.type === "upi" ? "what_upi" : top.entity.type === "phone" ? "what_phone" : top.entity.type === "url" ? "what_url" : "what_other";
     return t("sum_reported", { what: t(what), n: top.report_count });
   }
@@ -54,31 +55,64 @@ export default function CheckPage() {
   const speechLang = LANGS.find((l) => l.code === prefs.lang)?.speech ?? "en-IN";
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [ocr, setOcr] = useState<number | null>(null);
   const [res, setRes] = useState<ScamCheckResult | null>(null);
   const [checked, setChecked] = useState("");
   const [reported, setReported] = useState<Set<string>>(new Set());
   const fileRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!res) return;
+    const result = resultRef.current;
+    result?.focus({ preventScroll: true });
+    result?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }, [res]);
 
   async function run(text = input) {
-    if (!text.trim()) return;
+    const message = text.trim();
+    if (busy || !message) return;
+    setError("");
+    setRes(null);
+    const length = Array.from(message).length;
+    if (length < 3 || length > 8000) {
+      setError("Enter between 3 and 8,000 characters to check.");
+      return;
+    }
     setBusy(true);
     try {
-      setRes(await scamCheck(text));
-      setChecked(text);
+      setRes(await scamCheck(message));
+      setChecked(message);
+    } catch (failure) {
+      const detail = failure instanceof Error ? failure.message : "";
+      setError(failure instanceof TypeError || (failure instanceof Error && failure.name === "TimeoutError")
+        ? "Could not reach the scam checker. Check your connection and try again."
+        : detail || "The scam check failed. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
   async function onImage(f: File | undefined) {
-    if (!f) return;
+    if (!f || busy) return;
+    setError("");
+    setRes(null);
     setOcr(0);
     try {
       const ev = await processEvidence(f, (p) => setOcr(p));
-      const text = ev.extracted?.raw_text ?? "";
+      const text = ev.extracted?.raw_text?.trim() ?? "";
+      if (!text) {
+        setError("No readable text was found. Try a clearer image or paste the message.");
+        return;
+      }
       setInput(text);
-      if (text) await run(text);
+      await run(text);
+    } catch {
+      setError("Could not read the screenshot. Try again or paste the message.");
     } finally {
       setOcr(null);
       if (fileRef.current) fileRef.current.value = "";
@@ -96,14 +130,20 @@ export default function CheckPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
-      <h1 className="text-2xl sm:text-3xl font-bold text-navy-900">{t("check_title")}</h1>
-      <p className="mt-2 text-slate-600">{t("check_sub")}</p>
+      <div className="page-intro">
+        <span className="page-intro-icon"><Search size={21} aria-hidden /></span>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-portal-ink sm:text-3xl">{t("check_title")}</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">{t("check_sub")}</p>
+        </div>
+      </div>
 
       <div className="mt-6 card p-4 sm:p-5 space-y-3">
         <label htmlFor="check-input" className="sr-only">{t("check_sub")}</label>
         <textarea
           id="check-input"
           rows={5}
+          disabled={busy || ocr !== null}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("paste_here")}
@@ -114,6 +154,7 @@ export default function CheckPage() {
           {SAMPLES.map((s) => (
             <button
               key={s.label}
+              disabled={busy || ocr !== null}
               onClick={() => {
                 setInput(s.text);
                 run(s.text);
@@ -134,7 +175,7 @@ export default function CheckPage() {
           </div>
           <button
             onClick={() => fileRef.current?.click()}
-            disabled={ocr !== null}
+            disabled={busy || ocr !== null}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 font-medium hover:bg-slate-50"
           >
             {ocr !== null ? <Loader2 size={18} className="animate-spin" /> : <ImageUp size={18} />}
@@ -143,16 +184,18 @@ export default function CheckPage() {
           <input ref={fileRef} type="file" accept="image/*" className="sr-only" aria-label={t("upload_screenshot")} onChange={(e) => onImage(e.target.files?.[0])} />
           <button
             onClick={() => run()}
-            disabled={busy || !input.trim()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-700 hover:bg-navy-800 text-white px-5 py-2.5 font-semibold disabled:opacity-50"
+            disabled={busy || ocr !== null || !input.trim()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-portal-blue hover:bg-indigo-800 text-white px-5 py-2.5 font-semibold disabled:opacity-50"
           >
             {busy ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />} {t("check_btn")}
           </button>
         </div>
       </div>
 
+      {error && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>}
+
       {res && (
-        <section className="mt-6 space-y-4" aria-live="polite">
+        <section ref={resultRef} tabIndex={-1} aria-label={t(STYLE[res.verdict].title)} className="mt-6 space-y-4 scroll-mt-32" aria-live="polite">
           <div className={`rounded-2xl p-5 flex gap-4 items-start ${STYLE[res.verdict].box}`}>
             {STYLE[res.verdict].icon}
             <div>
@@ -217,9 +260,14 @@ export default function CheckPage() {
           {res.verdict !== "safe" && (
             <div className="card p-5 flex flex-col sm:flex-row sm:items-center gap-3">
               <p className="flex-1 text-sm text-slate-700">{t("lost_cta")}</p>
-              <Link href="/report?lost=1" className="inline-flex justify-center rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 font-semibold">
-                {t("card_lost_title")}
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/report" className="inline-flex justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 font-semibold text-navy-800">
+                  {t("file_complaint")}
+                </Link>
+                <Link href="/report?lost=1" className="inline-flex justify-center rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 font-semibold">
+                  {t("card_lost_title")}
+                </Link>
+              </div>
             </div>
           )}
         </section>

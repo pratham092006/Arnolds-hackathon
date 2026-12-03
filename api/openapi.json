@@ -1499,6 +1499,84 @@
         }
       }
     },
+    "/checker/assistant": {
+      "post": {
+        "tags": [
+          "scam-checker"
+        ],
+        "summary": "Assistant",
+        "description": "Assess a user-selected screen excerpt and their follow-up messages.",
+        "operationId": "assistant_checker_assistant_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScamAssistantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScamAssistantResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/demo-mode": {
       "get": {
         "tags": [
@@ -4716,6 +4794,68 @@
           "bank"
         ],
         "title": "Role"
+      },
+      "ScamAssistantRequest": {
+        "properties": {
+          "screen_text": {
+            "type": "string",
+            "maxLength": 2900,
+            "title": "Screen Text",
+            "default": ""
+          },
+          "messages": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Messages"
+          },
+          "previous_question": {
+            "type": "string",
+            "maxLength": 250,
+            "title": "Previous Question",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "ScamAssistantRequest"
+      },
+      "ScamAssistantResponse": {
+        "properties": {
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "guidance": {
+            "type": "string",
+            "title": "Guidance"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "reasons",
+          "guidance",
+          "question"
+        ],
+        "title": "ScamAssistantResponse"
       },
       "ScanOut": {
         "properties": {
