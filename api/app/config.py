@@ -24,6 +24,16 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000"
 
+    # Real email for L2 (District SP) escalation alerts. Off unless SMTP_USER, SMTP_PASSWORD and
+    # L2_ALERT_EMAIL are all set. For Gmail use an app password, never the account password.
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    email_from: str | None = None  # defaults to smtp_user
+    l2_alert_email: str | None = None  # demo: every L2 alert goes to this inbox
+    web_base_url: str = "http://localhost:3000"  # for links in emails
+
     # Per-user / per-IP rate limits. Set RATE_LIMIT_ENABLED=false for demo rehearsals, where
     # everyone files as the same demo citizen.
     rate_limit_enabled: bool = True
