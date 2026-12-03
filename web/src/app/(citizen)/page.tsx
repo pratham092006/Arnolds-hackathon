@@ -20,7 +20,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-4 pt-10 pb-24 sm:pt-14">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
-              <ShieldAlert size={14} aria-hidden /> cybercrime.gov.in · reimagined
+              <ShieldAlert size={14} aria-hidden /> {t("reimagined")}
             </p>
             <h1 className="mt-4 text-3xl sm:text-5xl font-bold leading-tight">{t("hero_title")}</h1>
             <p className="mt-4 text-navy-100 text-base sm:text-lg">{t("hero_sub")}</p>
@@ -70,9 +70,9 @@ export default function Home() {
 
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {[
-            ["1. Tell us what happened", "Type or speak in your language. AI picks the right crime category and reads your screenshots for UPI IDs, amounts and transaction numbers."],
-            ["2. We act in the Golden Hour", "If money left your account in the last 24 hours, your case jumps the queue and a hold request goes to your bank straight away."],
-            ["3. Nobody can ignore it", "Every complaint has a response deadline. If the police station misses it, the case moves up to the SHO, then the SP, then the State, automatically."],
+            [t("how1_h"), t("how1_p")],
+            [t("how2_h"), t("how2_p")],
+            [t("how3_h"), t("how3_p")],
           ].map(([h, p]) => (
             <div key={h} className="card p-5">
               <h2 className="font-semibold text-navy-900">{h}</h2>

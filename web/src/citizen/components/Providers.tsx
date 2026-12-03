@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { DICT, type Lang, type TKey } from "@/citizen/lib/i18n";
+import { CONTENT, DICT, LANGS, format, type Lang, type TKey } from "@/citizen/lib/i18n";
 import { DEFAULT_DEMO, type DemoSettings } from "@/citizen/lib/sla";
 import { getDemo, setDemo as persistDemo } from "@/citizen/lib/mock/store";
 
@@ -17,7 +17,11 @@ const DEFAULT_PREFS: Prefs = { lang: "en", largeText: false, highContrast: false
 interface Ctx {
   prefs: Prefs;
   setPrefs: (p: Partial<Prefs>) => void;
-  t: (k: TKey) => string;
+  t: (k: TKey, vars?: Record<string, string | number>) => string;
+  /** Translate fixed content by its English text; falls back to the English. */
+  tx: (english: string) => string;
+  /** Locale for dates and numbers, e.g. "hi-IN". */
+  locale: string;
   demo: DemoSettings;
   setDemo: (d: DemoSettings) => void;
 }
@@ -63,9 +67,14 @@ export function Providers({ children }: { children: ReactNode }) {
     setDemoState(d);
   }, []);
 
-  const t = useCallback((k: TKey) => DICT[prefs.lang][k] ?? DICT.en[k], [prefs.lang]);
+  const t = useCallback(
+    (k: TKey, vars?: Record<string, string | number>) => format(DICT[prefs.lang][k] ?? DICT.en[k], vars),
+    [prefs.lang],
+  );
+  const tx = useCallback((english: string) => CONTENT[prefs.lang][english] ?? english, [prefs.lang]);
+  const locale = LANGS.find((l) => l.code === prefs.lang)?.locale ?? "en-IN";
 
-  return <AppContext.Provider value={{ prefs, setPrefs, t, demo, setDemo }}>{children}</AppContext.Provider>;
+  return <AppContext.Provider value={{ prefs, setPrefs, t, tx, locale, demo, setDemo }}>{children}</AppContext.Provider>;
 }
 
 export function useApp() {

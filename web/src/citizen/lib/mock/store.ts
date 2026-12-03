@@ -245,17 +245,20 @@ export function listComplaintsMock(phone?: string): Complaint[] {
   return (phone ? list.filter((c) => c.citizen.phone === phone) : list).sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-export function canCitizenEscalate(c: Complaint): { ok: boolean; reason: string } {
-  if (c.status === "closed") return { ok: false, reason: "This complaint is closed." };
-  if (c.level >= 3) return { ok: false, reason: "Your complaint is already with the state or national level." };
-  if (c.citizen_escalations.includes(c.level)) return { ok: false, reason: "You have already requested escalation at this level." };
+/** `code` maps to the i18n keys esc_closed / esc_top / esc_already / esc_wait. */
+export type EscalationBlock = "" | "closed" | "top" | "already" | "wait";
+
+export function canCitizenEscalate(c: Complaint): { ok: boolean; reason: string; code: EscalationBlock } {
+  if (c.status === "closed") return { ok: false, code: "closed", reason: "This complaint is closed." };
+  if (c.level >= 3) return { ok: false, code: "top", reason: "Your complaint is already with the state or national level." };
+  if (c.citizen_escalations.includes(c.level)) return { ok: false, code: "already", reason: "You have already requested escalation at this level." };
   const lastAction = [...c.events].reverse().find((e) => ["acknowledged", "action_taken", "bank_hold_placed"].includes(e.action_code));
   const since = Date.now() - new Date(lastAction?.at ?? c.created_at).getTime();
   const breached = c.events.some((e) => e.action_code === "escalated");
   const demo = getDemo();
   const sevenDays = demo.enabled ? realMs(7 * 24 * 60, demo) : 7 * 864e5;
-  if (breached || since > sevenDays) return { ok: true, reason: "" };
-  return { ok: false, reason: "Available after a missed deadline, or after 7 days with no visible progress." };
+  if (breached || since > sevenDays) return { ok: true, code: "", reason: "" };
+  return { ok: false, code: "wait", reason: "Available after a missed deadline, or after 7 days with no visible progress." };
 }
 
 export function requestEscalationMock(ack: string, reason: string): Complaint {

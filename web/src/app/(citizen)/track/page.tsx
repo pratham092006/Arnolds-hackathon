@@ -10,7 +10,7 @@ import { LADDER } from "@/citizen/lib/sla";
 import type { Complaint } from "@/citizen/lib/types";
 
 export default function TrackPage() {
-  const { t } = useApp();
+  const { t, tx } = useApp();
   const router = useRouter();
   const [ack, setAck] = useState("");
   const [error, setError] = useState("");
@@ -30,7 +30,7 @@ export default function TrackPage() {
     const c = await getComplaint(a);
     setBusy(false);
     if (!c) {
-      setError("No complaint found with that number. Check the SMS you received after filing.");
+      setError(t("ack_not_found"));
       return;
     }
     router.push(`/track/${c.ack_no}`);
@@ -39,9 +39,7 @@ export default function TrackPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
       <h1 className="text-2xl sm:text-3xl font-bold text-navy-900">{t("track_title")}</h1>
-      <p className="mt-2 text-slate-600">
-        See exactly who has your case, what they have done, and how long they have left to respond. Anonymous reports get a tracking number too.
-      </p>
+      <p className="mt-2 text-slate-600">{t("track_sub")}</p>
 
       <form onSubmit={go} className="mt-6 card p-4 sm:p-5 flex flex-col sm:flex-row gap-3">
         <label className="flex-1">
@@ -66,7 +64,7 @@ export default function TrackPage() {
 
       <section className="mt-8">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-navy-900">Complaints on this device</h2>
+          <h2 className="font-semibold text-navy-900">{t("on_device")}</h2>
           {USING_MOCK && (
             <button
               onClick={() => {
@@ -75,26 +73,26 @@ export default function TrackPage() {
               }}
               className="text-sm text-navy-700 hover:underline"
             >
-              + Load demo case (Ramesh, ₹40,000)
+              {t("load_demo")}
             </button>
           )}
         </div>
         {mine.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">
-            None yet. <Link href="/report" className="text-navy-700 underline">File a complaint</Link>.
+            {t("none_yet")} <Link href="/report" className="text-navy-700 underline">{t("file_complaint")}</Link>
           </p>
         ) : (
           <ul className="mt-3 space-y-2">
             {mine.map((c) => (
               <li key={c.ack_no}>
                 <Link href={`/track/${c.ack_no}`} className="card p-4 flex items-center gap-3 hover:border-navy-500">
-                  {c.golden_hour && <Siren size={18} className="text-red-600 shrink-0" aria-label="Golden Hour case" />}
+                  {c.golden_hour && <Siren size={18} className="text-red-600 shrink-0" aria-label={t("gh_case")} />}
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-sm">{c.ack_no}</p>
-                    <p className="text-sm text-slate-600 truncate">{c.subcategory}</p>
+                    <p className="text-sm text-slate-600 truncate">{tx(c.subcategory)}</p>
                   </div>
                   <span className="text-xs rounded-full bg-navy-50 text-navy-800 px-2 py-1 shrink-0">
-                    {LADDER[c.level].short} · {LADDER[c.level].owner.split(" (")[0]}
+                    {LADDER[c.level].short} · {tx(LADDER[c.level].owner).split(" (")[0]}
                   </span>
                   <ArrowRight size={16} className="text-slate-400 shrink-0" aria-hidden />
                 </Link>

@@ -4,10 +4,12 @@ import { useRef, useState } from "react";
 import { CheckCircle2, FileImage, Fingerprint, Loader2, Upload, X } from "lucide-react";
 import type { EvidenceFile } from "@/citizen/lib/types";
 import { processEvidence } from "@/citizen/lib/api";
-import { ENTITY_LABEL } from "./EntityEditor";
+import { entityKey } from "./EntityEditor";
+import { useApp } from "./Providers";
 
 /** A3 + A4: upload, SHA-256 hash, OCR + AI extraction, evidence manifest. */
 export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; onChange: (f: EvidenceFile[]) => void }) {
+  const { t } = useApp();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<{ name: string; progress: number } | null>(null);
   const [error, setError] = useState("");
@@ -19,7 +21,7 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
     let acc = files;
     for (const file of Array.from(list)) {
       if (file.size > 10 * 1024 * 1024) {
-        setError(`${file.name} is over 10 MB.`);
+        setError(t("file_too_big", { name: file.name }));
         continue;
       }
       setBusy({ name: file.name, progress: 0 });
@@ -28,7 +30,7 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
         acc = [...acc, ev];
         onChange(acc);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Upload failed");
+        setError(e instanceof Error ? e.message : t("upload_failed"));
       }
     }
     setBusy(null);
@@ -51,13 +53,13 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
         className={`rounded-xl border-2 border-dashed p-5 text-center ${drag ? "border-navy-500 bg-navy-50" : "border-slate-300 bg-slate-50"}`}
       >
         <Upload className="mx-auto text-navy-600" aria-hidden />
-        <p className="mt-2 text-sm text-slate-600">Screenshots of UPI receipts, SMS, chats or bank statements</p>
+        <p className="mt-2 text-sm text-slate-600">{t("upload_hint")}</p>
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
           className="mt-3 rounded-lg bg-navy-700 hover:bg-navy-800 text-white px-4 py-2 text-sm font-semibold"
         >
-          Choose files
+          {t("choose_files")}
         </button>
         <input
           ref={inputRef}
@@ -65,7 +67,7 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
           multiple
           accept="image/*,.pdf,.txt"
           className="sr-only"
-          aria-label="Upload evidence"
+          aria-label={t("choose_files")}
           onChange={(e) => handle(e.target.files)}
         />
       </div>
@@ -73,7 +75,7 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
       {busy && (
         <div className="flex items-center gap-2 text-sm text-navy-800" aria-live="polite">
           <Loader2 size={16} className="animate-spin" aria-hidden />
-          Reading {busy.name}… {busy.progress > 0 && `${Math.round(busy.progress * 100)}%`}
+          {t("reading_file", { name: busy.name })} {busy.progress > 0 && `${Math.round(busy.progress * 100)}%`}
         </div>
       )}
       {error && <p className="text-sm text-red-700">{error}</p>}
@@ -94,7 +96,7 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
             </div>
             <button
               type="button"
-              aria-label={`Remove ${f.name}`}
+              aria-label={`${t("remove")} ${f.name}`}
               onClick={() => onChange(files.filter((x) => x.id !== f.id))}
               className="p-1 rounded text-slate-400 hover:text-red-600"
             >
@@ -104,16 +106,16 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
           {f.extracted && f.extracted.entities.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               <span className="text-xs text-indiagreen-600 flex items-center gap-1 mr-1">
-                <CheckCircle2 size={12} aria-hidden /> Found:
+                <CheckCircle2 size={12} aria-hidden /> {t("found")}
               </span>
               {f.extracted.entities.map((e, i) => (
                 <span key={i} className="text-xs rounded-full bg-navy-50 text-navy-800 px-2 py-0.5">
-                  {ENTITY_LABEL[e.type]}: <span className="font-mono">{e.type === "amount" ? `₹${Number(e.value).toLocaleString("en-IN")}` : e.value}</span>
+                  {t(entityKey(e.type))}: <span className="font-mono">{e.type === "amount" ? `₹${Number(e.value).toLocaleString("en-IN")}` : e.value}</span>
                 </span>
               ))}
             </div>
           ) : (
-            <p className="mt-2 text-xs text-slate-500">No details could be read automatically. You can type them in the next step.</p>
+            <p className="mt-2 text-xs text-slate-500">{t("nothing_read")}</p>
           )}
         </div>
       ))}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { SPEECH_LANGS } from "@/citizen/lib/i18n";
+import { useApp } from "./Providers";
 
 // Minimal typing for the Web Speech API (not in TS's DOM lib).
 interface SpeechRecognitionLike {
@@ -35,6 +36,7 @@ export function VoiceButton({
   onText: (text: string) => void;
   listeningLabel: string;
 }) {
+  const { t } = useApp();
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [lang, setLang] = useState(defaultLang);
@@ -65,7 +67,7 @@ export function VoiceButton({
       setInterim(interimText);
     };
     rec.onerror = (e) => {
-      setError(e.error === "not-allowed" ? "Microphone permission was denied." : `Voice input error: ${e.error}`);
+      setError(e.error === "not-allowed" ? t("mic_denied") : t("voice_error", { e: e.error }));
       setListening(false);
     };
     rec.onend = () => {
@@ -87,7 +89,7 @@ export function VoiceButton({
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
         <select
-          aria-label="Voice language"
+          aria-label={t("voice_lang")}
           value={lang}
           onChange={(e) => setLang(e.target.value)}
           disabled={listening}
@@ -103,7 +105,7 @@ export function VoiceButton({
           type="button"
           onClick={listening ? stop : start}
           aria-pressed={listening}
-          aria-label={listening ? "Stop voice input" : "Start voice input"}
+          aria-label={listening ? t("voice_stop") : t("voice_start")}
           className={`grid place-items-center h-10 w-10 rounded-full text-white ${listening ? "bg-red-600 pulse-ring" : "bg-navy-700 hover:bg-navy-800"}`}
         >
           {listening ? <Square size={16} /> : <Mic size={18} />}
