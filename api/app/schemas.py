@@ -300,10 +300,33 @@ class IdentifierVerdict(BaseModel):
     reasons: list[str]
 
 
+class RedFlag(BaseModel):
+    quote: str  # exact words from the checked message
+    why: str
+
+
 class AiCheck(BaseModel):
     risk: Literal["low", "medium", "high"]
+    scam_type: str = ""
+    red_flags: list[RedFlag] = []
     explanation: str  # in the language the user wrote in
     model: str  # backend that answered: local model name, "claude" or "cache"
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class AskRequest(BaseModel):
+    message: str = Field(min_length=3, max_length=8000)  # the message that was checked
+    history: list[ChatTurn] = Field(default=[], max_length=10)
+    question: str = Field(min_length=1, max_length=500)
+
+
+class AskResponse(BaseModel):
+    answer: str
+    model: str
 
 
 class CheckResponse(BaseModel):

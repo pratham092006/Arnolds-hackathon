@@ -59,15 +59,16 @@ def _save_cache(key: str, value: Any) -> None:
 
 
 def structured(task: str, system: str, user_text: str, schema: dict, max_tokens: int = 2048,
-               meta: dict | None = None):
+               meta: dict | None = None, cache: bool = True):
     """Return a dict matching `schema`, from cache, Claude or the local model.
 
     If `meta` is given, meta["backend"] is set to "cache", "claude" or the local model name.
+    cache=False skips the disk cache (one-off answers such as chat replies).
     Raises LLMUnavailable when every configured backend fails.
     """
     meta = {} if meta is None else meta
     key = hashlib.sha256(f"{task}\n{system}\n{user_text}".encode()).hexdigest()
-    cached = _load_cache().get(key)
+    cached = _load_cache().get(key) if cache else None
     if cached is not None:
         meta["backend"] = "cache"
         return cached
@@ -83,7 +84,8 @@ def structured(task: str, system: str, user_text: str, schema: dict, max_tokens:
         except LLMUnavailable as e:
             errors.append(str(e))
             continue
-        _save_cache(key, data)
+        if cache:
+            _save_cache(key, data)
         meta["backend"] = name
         return data
     raise LLMUnavailable("; ".join(errors))

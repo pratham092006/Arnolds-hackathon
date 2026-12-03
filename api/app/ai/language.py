@@ -19,7 +19,9 @@ _HINDI = {"है", "हैं", "नहीं", "मुझे", "मेरे",
 # Hindi typed in Latin letters ("Hinglish").
 _HINGLISH = {"hai", "mera", "mere", "mujhe", "maine", "nahi", "kiya", "karne", "karo", "paise",
              "pe", "mila", "gaya", "diya", "liya", "bola", "raha", "rahe", "hua", "kya", "aur",
-             "wala", "phir", "pehle", "ke", "ki", "ka", "se"}
+             "wala", "phir", "pehle", "ke", "ki", "ka", "se", "ab", "bhej", "bheja", "diye",
+             "karu", "karun", "kaise", "kyu", "kyun", "bata", "batao", "hoga", "gaye", "gayi",
+             "paisa", "tha", "thi", "haan", "mujhse", "meri", "apna", "abhi", "kuch"}
 
 NAMES = {"en": "English", "hi": "Hindi", "mr": "Marathi"}
 
