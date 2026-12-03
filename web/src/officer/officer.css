@@ -1,0 +1,23 @@
+/* Staff console styles. Shared tokens live in src/app/globals.css. */
+
+.tricolor {
+  background: linear-gradient(90deg, #ff9933 0 33.3%, #ffffff 33.3% 66.6%, #138808 66.6% 100%);
+}
+
+:focus-visible {
+  outline: 3px solid #f28c1b;
+  outline-offset: 2px;
+}
+
+/* A row that just appeared in a live queue. */
+@keyframes staff-flash {
+  from { background-color: #fde68a; }
+  to { background-color: transparent; }
+}
+.flash {
+  animation: staff-flash 2.5s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash { animation: none; }
+}

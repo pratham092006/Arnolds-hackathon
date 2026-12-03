@@ -35,3 +35,17 @@ def test_rate_limit_can_be_disabled(monkeypatch):
     assert exc.value.status_code == 429
     monkeypatch.setattr(settings, "rate_limit_enabled", False)
     window.check(("t", 1), 1, 60)  # no error
+
+
+def test_security_headers(client):
+    r = client.get("/health")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "default-src 'none'" in r.headers["content-security-policy"]
+    assert "content-security-policy" not in client.get("/docs").headers
+
+
+def test_out_of_range_id_is_a_client_error(client, world):
+    # Postgres raises "integer out of range" here (found by the ZAP scan); never a 500.
+    r = client.get("/complaints/5402688950779375473", headers={"X-Demo-User": str(world["citizen"].id)})
+    assert r.status_code in (404, 422)
