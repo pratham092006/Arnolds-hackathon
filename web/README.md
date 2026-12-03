@@ -45,15 +45,17 @@ The IDs depend on seed order; check with `select id, name from users`. `src/citi
 | UI call | API |
 |---|---|
 | classify | `POST /ai/classify {text}` (taxonomy keys mapped to UI categories) |
-| evidence + extraction | OCR + SHA-256 on the device, then `POST /ai/extract {text}` |
-| file complaint | `POST /complaints` |
-| track by ack number | `GET /complaints` (ack → id), then `GET /complaints/{id}` |
+| evidence + extraction | SHA-256 on the device, upload to `POST /evidence` (PNG/JPEG/WebP/PDF); if the server can't OCR it, OCR runs on the device and the text goes to `POST /ai/extract` |
+| file complaint | `POST /complaints` with `evidence_ids`, then `POST /complaints/{id}/bank-hold` for Golden Hour cases |
+| track by ack number | `GET /complaints` (ack → id), then `GET /complaints/{id}` (bank hold status included) |
 | request escalation | `POST /complaints/{id}/escalate {reason}`; button state from `can_request_escalation` |
+| 1930 call-back | `POST /complaints/{id}/callback {phone}` |
+| resolution feedback (D6) | `POST /complaints/{id}/feedback {rating, comment}` on closed cases |
 | SMS inbox | `GET /notifications` filtered by complaint |
-| scam checker | `POST /checker/check {text}` |
+| scam checker | `POST /checker/check {text}`; Report Suspect is `POST /checker/report` |
 | demo mode toggle | `PUT /admin/demo-mode` as the admin user |
 
-**Not in the API yet (kept on the device for now):** evidence file upload (`evidence_ids` is sent empty), 1930 call-back request, Report Suspect, and the narrative/bank/UTR in the citizen view (bank and UTR are appended to the narrative, UTR is also sent as a `txn_id` entity).
+**Still kept on the device:** the narrative, bank and UTR in the citizen view (the API's citizen view doesn't return them; bank and UTR are appended to the narrative, UTR is also sent as a `txn_id` entity), whether a call-back was booked, and the citizen's own rating (no GET for either).
 
 ## Demo mode
 

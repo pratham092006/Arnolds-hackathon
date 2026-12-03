@@ -80,8 +80,12 @@ export default function CheckPage() {
   }
 
   async function report(e: Entity) {
-    await reportSuspect(e, input.slice(0, 500));
-    setReported((p) => new Set(p).add(e.value));
+    try {
+      await reportSuspect(e, input.slice(0, 500));
+      setReported((p) => new Set(p).add(e.value));
+    } catch {
+      /* rate-limited or offline: leave the button so they can retry */
+    }
   }
 
   return (
@@ -174,7 +178,7 @@ export default function CheckPage() {
                     </div>
                     <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PILL[c.verdict]}`}>{t(`v_${c.verdict}` as TKey)}</span>
-                      {c.verdict !== "safe" &&
+                      {(c.verdict !== "safe" || res.verdict !== "safe") &&
                         (reported.has(c.entity.value) ? (
                           <span className="text-xs text-indiagreen-600 flex items-center gap-1">
                             <CheckCircle2 size={14} /> {t("reported_done")}

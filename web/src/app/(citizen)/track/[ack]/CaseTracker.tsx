@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   AlertTriangle, ArrowUpCircle, Bell, Building2, CheckCircle2, Circle, Copy, Fingerprint, Landmark,
-  Lightbulb, Loader2, MessageSquare, Phone, PhoneCall, ShieldCheck, Siren, Timer,
+  Lightbulb, Loader2, MessageSquare, Phone, PhoneCall, ShieldCheck, Siren, Star, Timer, XCircle,
 } from "lucide-react";
-import { canCitizenEscalate, getComplaint, getNotifications, requestCallback, requestEscalation, USING_MOCK } from "@/citizen/lib/api";
+import { canCitizenEscalate, getComplaint, getFeedback, getNotifications, requestCallback, requestEscalation, submitFeedback, USING_MOCK } from "@/citizen/lib/api";
 import { formatDuration, LADDER } from "@/citizen/lib/sla";
 import { PREVENTION_TIPS } from "@/citizen/lib/categories";
 import { entityKey } from "@/citizen/components/EntityEditor";
@@ -62,6 +62,12 @@ export function CaseTracker() {
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
   const [checked, setChecked] = useState<boolean[]>(() => SAFETY.map(() => false));
+  const [fb, setFb] = useState<{ rating: number; review: boolean } | null>(null);
+  const [stars, setStars] = useState(0);
+  const [fbComment, setFbComment] = useState("");
+  const [fbErr, setFbErr] = useState("");
+
+  useEffect(() => setFb(getFeedback(ack)), [ack]);
 
   const refresh = useCallback(async () => {
     const x = await getComplaint(ack);
@@ -182,7 +188,7 @@ export function CaseTracker() {
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3 space-y-6">
           {/* Owner + SLA countdown (D2) */}
-          <section className={`card p-5 ${!monitoring && frac >= 0.8 ? "border-red-300" : ""}`} aria-labelledby="owner-h">
+          <section className={`card p-5 ${!monitoring && c.status !== "closed" && frac >= 0.8 ? "border-red-300" : ""}`} aria-labelledby="owner-h">
             <div className="flex items-start gap-3">
               <span className="grid place-items-center h-11 w-11 rounded-xl bg-navy-50 text-navy-700 shrink-0">
                 <Building2 size={22} />
@@ -192,7 +198,11 @@ export function CaseTracker() {
                 <h2 id="owner-h" className="text-lg font-semibold text-navy-900">{c.owner}</h2>
               </div>
             </div>
-            {monitoring ? (
+            {c.status === "closed" ? (
+              <p className="mt-4 text-sm text-slate-600 flex items-center gap-1.5">
+                <CheckCircle2 size={16} className="text-indiagreen-600" aria-hidden /> {t("esc_closed")}
+              </p>
+            ) : monitoring ? (
               <p className="mt-4 text-sm text-slate-600">{t("monitoring_note")}</p>
             ) : (
               <div className="mt-4">
@@ -285,6 +295,11 @@ export function CaseTracker() {
                     {t("bank_hold_req")} · ₹{c.bank_hold.amount.toLocaleString("en-IN")} · {c.bank_hold.bank}
                     {c.bank_hold.utr && <> · UTR <span className="font-mono">{c.bank_hold.utr}</span></>}
                   </p>
+                  {c.bank_hold.status === "rejected" ? (
+                    <p className="mt-3 rounded-xl bg-red-50 text-red-800 p-3 text-sm font-semibold flex items-center gap-2">
+                      <XCircle size={16} aria-hidden /> {t("hold_rejected")}
+                    </p>
+                  ) : (
                   <ol className="mt-3 grid grid-cols-3 gap-2">
                     {(["sent", "received", "on_hold"] as const).map((s, i) => {
                       const order = ["sent", "received", "on_hold"].indexOf(c.bank_hold!.status);
@@ -297,6 +312,7 @@ export function CaseTracker() {
                       );
                     })}
                   </ol>
+                  )}
                 </div>
               )}
               <div className="mt-4 flex flex-col sm:flex-row gap-2">
@@ -304,13 +320,80 @@ export function CaseTracker() {
                   <Phone size={18} /> {t("call_1930_short")}
                 </a>
                 <button
-                  onClick={async () => setC(await requestCallback(c.ack_no))}
+                  onClick={async () => {
+                    try {
+                      setC(await requestCallback(c.ack_no));
+                    } catch {
+                      /* the tel:1930 button next to it still works */
+                    }
+                  }}
                   disabled={c.callback_requested}
                   className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-red-300 text-red-700 px-4 py-3 font-semibold hover:bg-red-50 disabled:opacity-60"
                 >
                   <PhoneCall size={18} /> {c.callback_requested ? t("callback_booked") : t("callback_request")}
                 </button>
               </div>
+            </section>
+          )}
+
+          {/* Resolution feedback (D6) */}
+          {c.status === "closed" && (
+            <section className="card p-5 border-navy-100" aria-labelledby="fb-h">
+              <h2 id="fb-h" className="font-semibold text-navy-900">{t("fb_title")}</h2>
+              {fb ? (
+                <div className="mt-3 space-y-1" role="status">
+                  <p className="flex gap-0.5" aria-label={t("fb_stars", { n: fb.rating })}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star key={n} size={22} className={n <= fb.rating ? "fill-saffron-500 text-saffron-500" : "text-slate-300"} aria-hidden />
+                    ))}
+                  </p>
+                  <p className="text-sm text-slate-700">{t("fb_thanks")}</p>
+                  {fb.review && <p className="text-sm text-navy-800">{t("fb_review")}</p>}
+                </div>
+              ) : (
+                <div className="mt-3 space-y-3">
+                  <div className="flex gap-1" role="radiogroup" aria-labelledby="fb-h">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        role="radio"
+                        aria-checked={stars === n}
+                        aria-label={t("fb_stars", { n })}
+                        onClick={() => setStars(n)}
+                        className="p-1 rounded-lg hover:bg-slate-50"
+                      >
+                        <Star size={30} className={n <= stars ? "fill-saffron-500 text-saffron-500" : "text-slate-300"} aria-hidden />
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={fbComment}
+                    onChange={(e) => setFbComment(e.target.value)}
+                    placeholder={t("fb_comment")}
+                    aria-label={t("fb_comment")}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                  {fbErr && <p className="text-sm text-red-700">{fbErr}</p>}
+                  <button
+                    disabled={!stars || busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setFbErr("");
+                      try {
+                        setFb(await submitFeedback(c.ack_no, stars, fbComment));
+                      } catch (e) {
+                        setFbErr(e instanceof Error ? e.message : String(e));
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="rounded-xl bg-navy-700 hover:bg-navy-800 text-white px-4 py-2 font-semibold disabled:opacity-40"
+                  >
+                    {t("fb_send")}
+                  </button>
+                </div>
+              )}
             </section>
           )}
 

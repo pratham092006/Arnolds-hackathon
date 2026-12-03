@@ -27,7 +27,11 @@ export const USING_MOCK = !BASE;
 async function http<T>(path: string, init?: RequestInit & { as?: string }): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", "X-Demo-User": init?.as ?? DEMO_USER, ...init?.headers },
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      "X-Demo-User": init?.as ?? DEMO_USER,
+      ...init?.headers,
+    },
   });
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
@@ -59,6 +63,7 @@ interface ApiEvent {
   created_at: string;
 }
 interface ApiComplaint {
+  bank_hold: { status: string; victim_bank: string; amount: number } | null;
   id: number;
   ack_no: string;
   status: Status | "info_requested";
@@ -154,6 +159,9 @@ const EVENT_MAP: Record<string, { code: CaseEvent["action_code"]; note: string }
   close: { code: "closed", note: "Complaint closed." },
   auto_close: { code: "closed", note: "Complaint closed automatically." },
   reopen: { code: "submitted", note: "Complaint reopened." },
+  bank_hold_update: { code: "bank_hold_requested", note: "Bank hold updated." },
+  feedback: { code: "closed", note: "You rated the resolution." },
+  low_rating_review: { code: "closed", note: "Low rating: sent for senior review." },
 };
 // Events that (re)start the SLA clock, used to draw the progress bar.
 const CLOCK_START = new Set(["submit", "auto_assign", "assign_io", "acknowledge", "under_review", "bank_contacted",
@@ -168,6 +176,7 @@ interface LocalExtra {
   bank: string;
   utr: string;
   callback: boolean;
+  feedback?: { rating: number; review: boolean };
 }
 const EXTRA_KEY = "cs_live_extra_v1";
 function extras(): Record<string, LocalExtra> {
@@ -219,6 +228,8 @@ function toComplaint(a: ApiComplaint): Complaint {
 
   const frozen = a.events.some((e) => e.action_code === "suspect_account_frozen");
   const contacted = a.events.some((e) => e.action_code === "bank_contacted");
+  const HOLD = ["sent", "received", "on_hold", "rejected"];
+  const holdStatus = (a.bank_hold && HOLD.includes(a.bank_hold.status) ? a.bank_hold.status : frozen ? "on_hold" : contacted ? "received" : "sent") as NonNullable<Complaint["bank_hold"]>["status"];
   const utr = x?.utr || a.entities.find((e) => e.type === "txn_id")?.value || "";
   const { category, subcategory } = uiCategory(a.subcategory, a.subcategory_label);
 
@@ -244,11 +255,11 @@ function toComplaint(a: ApiComplaint): Complaint {
     evidence: x?.evidence ?? [],
     events,
     bank_hold:
-      a.golden_hour && a.amount_lost > 0
+      a.bank_hold || (a.golden_hour && a.amount_lost > 0 && (frozen || contacted))
         ? {
-            status: frozen ? "on_hold" : contacted ? "received" : "sent",
-            bank: x?.bank || "Your bank",
-            amount: a.amount_lost,
+            status: holdStatus,
+            bank: a.bank_hold?.victim_bank || x?.bank || "Your bank",
+            amount: a.bank_hold?.amount ?? a.amount_lost,
             utr,
             suspect: a.entities.find((e) => e.type === "upi" || e.type === "account")?.value ?? "",
             updated_at: events.at(-1)?.at ?? utc(a.created_at),
@@ -302,6 +313,8 @@ export async function classify(story: string, language: string): Promise<Classif
   return classifyStory(story);
 }
 
+const UPLOAD_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
+
 export async function sha256Hex(buf: ArrayBuffer): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", buf);
   return Array.from(new Uint8Array(h))
@@ -320,9 +333,9 @@ async function ocrImage(file: File, onProgress?: (p: number) => void): Promise<s
 }
 
 /**
- * Hashes the file (A4) and runs OCR on the device, then extracts fields (A3):
- * with the back end, the OCR text goes to /ai/extract. The API has no file
- * upload yet, so the file itself stays on the device (its hash is kept).
+ * Hashes the file (A4) and extracts fields (A3). With the back end, images and
+ * PDFs are uploaded to POST /evidence (stored privately, hashed and OCR'd on the
+ * server); if the server can't read it, OCR runs on the device instead.
  */
 export async function processEvidence(file: File, onProgress?: (p: number) => void): Promise<EvidenceFile> {
   const buf = await file.arrayBuffer();
@@ -337,6 +350,20 @@ export async function processEvidence(file: File, onProgress?: (p: number) => vo
     extracted: null,
   };
 
+  let uploaded: EvidenceFile | null = null;
+  if (BASE && UPLOAD_TYPES.has(file.type)) {
+    const fd = new FormData();
+    fd.append("file", file, file.name);
+    const r = await http<{
+      id: number; sha256: string; uploaded_at: string; ocr_text: string | null;
+      extraction: { fields: Record<string, unknown> | null; entities: ApiEntity[]; amounts: number[] } | null;
+    }>("/evidence", { method: "POST", body: fd }).catch(() => null); // too big, rate-limited, offline: keep it on the device
+    if (r) {
+      uploaded = { ...base, server_id: r.id, sha256: r.sha256, uploaded_at: utc(r.uploaded_at) };
+      if (r.extraction && r.ocr_text?.trim()) return { ...uploaded, extracted: toExtracted(r.extraction, r.ocr_text) };
+    }
+  }
+
   let text = "";
   if (file.type.startsWith("image/")) {
     try {
@@ -347,8 +374,9 @@ export async function processEvidence(file: File, onProgress?: (p: number) => vo
   } else if (file.type.startsWith("text/") || /\.(txt|csv)$/i.test(file.name)) {
     text = new TextDecoder().decode(buf);
   }
-  if (!text.trim()) return base;
-  return { ...base, extracted: await extractFromText(text) };
+  const result = uploaded ?? base;
+  if (!text.trim()) return result;
+  return { ...result, extracted: await extractFromText(text) };
 }
 
 export async function extractFromText(text: string): Promise<ExtractedEvidence> {
@@ -389,10 +417,19 @@ export async function createComplaint(input: NewComplaintInput): Promise<Complai
         amount_lost: input.amount_lost,
         transaction_at: input.txn_time ? new Date(input.txn_time).toISOString() : null,
         entities,
-        evidence_ids: [],
+        evidence_ids: input.evidence.map((e) => e.server_id).filter((id): id is number => id != null),
       }),
     });
     saveExtra(a.ack_no, { story: input.story, evidence: input.evidence, citizen: input.citizen, bank: input.bank, utr: input.utr });
+    // B2: Golden Hour cases ask the victim's bank to hold the money straight away (simulated).
+    if (a.golden_hour && input.bank) {
+      try {
+        await http(`/complaints/${a.id}/bank-hold`, { method: "POST", body: JSON.stringify({ victim_bank: input.bank }) });
+        return toComplaint(await http<ApiComplaint>(`/complaints/${a.id}`));
+      } catch {
+        /* the complaint is filed; the tracker still offers 1930 */
+      }
+    }
     return toComplaint(a);
   }
   await delay(700);
@@ -431,9 +468,14 @@ export async function requestEscalation(ack: string, reason: string): Promise<Co
   return store.requestEscalationMock(ack, reason);
 }
 
-/** The API has no call-back endpoint yet: the request is remembered on this device. */
+/** B3: asks 1930 to call back (simulated on the server). The API has no GET for it, so the device remembers it. */
 export async function requestCallback(ack: string): Promise<Complaint> {
   if (BASE) {
+    const id = await idFor(ack);
+    if (id == null) throw new Error("Complaint not found");
+    const digits = (extras()[ack]?.citizen.phone ?? "").replace(/\D/g, "");
+    const phone = digits.length === 10 ? `+91${digits}` : digits.length >= 10 && digits.length <= 15 ? digits : undefined;
+    await http(`/complaints/${id}/callback`, { method: "POST", body: JSON.stringify({ phone }) });
     saveExtra(ack, { callback: true });
     const c = await getComplaint(ack);
     if (!c) throw new Error("Complaint not found");
@@ -493,10 +535,42 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
   return runScamCheck(input);
 }
 
-/** The API has no Report Suspect endpoint yet: the report is kept on this device. */
+/** C4: adds a report to the suspect registry. Reporting the same identifier twice is not an error. */
 export async function reportSuspect(entity: Entity, note: string): Promise<void> {
-  void note;
+  if (BASE && API_ENTITY_TYPES.has(entity.type)) {
+    try {
+      await http("/checker/report", { method: "POST", body: JSON.stringify({ type: entity.type, value: entity.value, note: note || null }) });
+    } catch (e) {
+      if (!(e instanceof Error && /already reported/i.test(e.message))) throw e;
+    }
+    return;
+  }
   reportSuspectLocal(entity);
+}
+
+// ------------------------------------------------------------------ feedback (D6)
+
+export function getFeedback(ack: string): { rating: number; review: boolean } | null {
+  return extras()[ack]?.feedback ?? null;
+}
+
+/** Rate a closed complaint (1-5). A rating of 2 or less sends the case for supervisor review. */
+export async function submitFeedback(ack: string, rating: number, comment: string): Promise<{ rating: number; review: boolean }> {
+  let review = rating <= 2;
+  if (BASE) {
+    const id = await idFor(ack);
+    if (id == null) throw new Error("Complaint not found");
+    const r = await http<{ rating: number; review_requested: boolean }>(`/complaints/${id}/feedback`, {
+      method: "POST",
+      body: JSON.stringify({ rating, comment: comment.trim() || null }),
+    });
+    review = r.review_requested;
+  } else {
+    await delay(400);
+  }
+  const fb = { rating, review };
+  saveExtra(ack, { feedback: fb });
+  return fb;
 }
 
 // ------------------------------------------------------------------ demo mode
