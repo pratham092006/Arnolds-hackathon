@@ -1,6 +1,7 @@
 import os
 
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["LOCAL_LLM_URL"] = ""
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["RUN_SCHEDULER"] = "false"
 os.environ["SUPABASE_JWT_SECRET"] = ""
@@ -24,6 +25,7 @@ from app.enums import Role
 from app.models import District, State, Station, User
 
 settings.anthropic_api_key = None
+settings.local_llm_url = None  # tests never reach the home GPU
 settings.supabase_jwt_secret = None
 settings.run_scheduler = False
 settings.rate_limit_enabled = True

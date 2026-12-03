@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.ai import extractor
+from app.ai import extractor, scam_check
 from app.db import get_db
 from app.enums import EntityType, Verdict
 from app.models import Entity, Suspect
@@ -83,6 +83,11 @@ def check(body: CheckRequest, db: Session = Depends(get_db)):
         ))
 
     flags = [reason for pattern, reason in RED_FLAGS if re.search(pattern, text, re.IGNORECASE)]
+    # The AI can raise the verdict to "suspicious" but never to "reported scam": that needs
+    # real reports or complaints.
+    ai = scam_check.assess(text)
+    if ai and ai["risk"] != "low":
+        flags.append(ai["explanation"])
 
     if any(i.verdict == Verdict.REPORTED_SCAM for i in identifiers):
         verdict = Verdict.REPORTED_SCAM

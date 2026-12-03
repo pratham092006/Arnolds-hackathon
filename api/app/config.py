@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
     ai_timeout_seconds: float = 20.0
+    # Optional local model on Ollama (e.g. http://100.81.161.57:11434 over Tailscale). Tried
+    # after Claude, or first when LOCAL_LLM_FIRST=true. Unset = Claude and rules only.
+    local_llm_url: str | None = None
+    local_llm_model: str = "gemma3:12b"
+    local_llm_timeout_seconds: float = 30.0
+    local_llm_first: bool = False
 
     # Escalation engine
     escalation_scan_seconds: int = 30

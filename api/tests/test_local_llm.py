@@ -1,0 +1,123 @@
+"""Local Ollama backend and the AI scam check, with httpx faked: tests never reach the GPU."""
+
+import json
+
+import httpx
+import pytest
+
+from app.ai import classifier, language, llm, scam_check
+from app.config import settings
+
+SCHEMA = {"type": "object", "properties": {"risk": {"type": "string"}}, "required": ["risk"]}
+
+
+class FakeResponse:
+    def __init__(self, content: str, done_reason: str = "stop"):
+        self._body = {"message": {"content": content}, "done_reason": done_reason}
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self._body
+
+
+@pytest.fixture
+def local(monkeypatch, tmp_path):
+    """Point the API at a fake Ollama; record every request it receives."""
+    monkeypatch.setattr(settings, "local_llm_url", "http://gpu.test:11434/")
+    monkeypatch.setattr(llm, "_CACHE_PATH", tmp_path / "ai_cache.json")
+    calls = []
+    replies = []
+
+    def fake_post(url, json, timeout):
+        calls.append((url, json))
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    return calls, replies
+
+
+def test_local_used_when_claude_unavailable(local):
+    calls, replies = local
+    replies.append(FakeResponse('{"risk": "high"}'))
+    assert llm.structured("t", "sys", "<message>x</message>", SCHEMA) == {"risk": "high"}
+    url, body = calls[0]
+    assert url == "http://gpu.test:11434/api/chat"
+    assert body["format"] == SCHEMA and body["stream"] is False
+    assert body["messages"][0] == {"role": "system", "content": "sys"}
+    # Second call replays from the cache without touching the GPU.
+    assert llm.structured("t", "sys", "<message>x</message>", SCHEMA) == {"risk": "high"}
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("reply", [
+    httpx.ConnectError("home PC asleep"),
+    FakeResponse("not json"),
+    FakeResponse('{"other": 1}'),
+    FakeResponse('{"risk": "hi', done_reason="length"),
+])
+def test_local_failures_raise_unavailable(local, reply):
+    _, replies = local
+    replies.append(reply)
+    with pytest.raises(llm.LLMUnavailable):
+        llm.structured("t", "sys", "x", SCHEMA)
+
+
+def test_classifier_falls_back_to_rules_when_gpu_offline(local):
+    _, replies = local
+    replies.append(httpx.ConnectTimeout("offline"))
+    r = classifier.classify("KYC pending, account will be blocked, paid Rs 40,000")
+    assert r["source"] == "rules" and r["subcategory"] == "fake_kyc_fraud"
+
+
+def test_classifier_rejects_unknown_subcategory(local):
+    _, replies = local
+    replies.append(FakeResponse(json.dumps({
+        "category": "online_financial_fraud", "subcategory": "made_up", "confidence": 0.9,
+        "summary_en": "s", "amount_lost": None, "transaction_time": None,
+        "detected_language": "en", "missing_info": [],
+    })))
+    assert classifier.classify("KYC pending, account blocked")["source"] == "rules"
+
+
+def test_scam_check_none_without_ai():
+    assert scam_check.assess("hello") is None
+
+
+def test_checker_adds_ai_explanation_in_users_language(client, monkeypatch):
+    hindi = "यह संदेश OTP माँग रहा है। किसी को OTP न बताएं।"
+
+    def fake_structured(task, system, user_text, schema, max_tokens=2048):
+        assert "<message>" in user_text  # user text is tagged, never bare
+        risky = "OTP" in user_text
+        return {"risk": "high" if risky else "low", "explanation": hindi if risky else "ok"}
+
+    monkeypatch.setattr(llm, "structured", fake_structured)
+    r = client.post("/checker/check", json={"text": "बैंक से बोल रहा हूँ, OTP बताइए"}).json()
+    assert r["verdict"] == "suspicious" and hindi in r["reasons"]
+
+    r = client.post("/checker/check", json={"text": "See you at 5 for tea"}).json()
+    assert r["verdict"] == "safe" and "ok" not in r["reasons"]
+
+
+@pytest.mark.parametrize("text, code, latin", [
+    ("Got a call that my KYC is pending and the account will be blocked", "en", True),
+    ("मुझे CBI अफसर बनकर वीडियो कॉल आया, बोले मेरे नाम पर पार्सल पकड़ा गया है", "hi", False),
+    ("Telegram pe part time job mila, pehle 200 mile, phir paise jama karwa liye", "hi", True),
+    ("मला KYC अपडेट करण्यासाठी बँकेतून फोन आला. मी PhonePe वरून पैसे पाठवले", "mr", False),
+    ("उद्या संध्याकाळी 6 वाजता सोसायटीची मीटिंग आहे", "mr", False),
+    ("எனக்கு ஒரு மோசடி அழைப்பு வந்தது", "ta", False),
+])
+def test_language_detect(text, code, latin):
+    assert language.detect(text) == (code, latin)
+
+
+def test_reply_language_defaults_to_english():
+    assert language.reply_instruction("Your parcel is held, pay customs fee") == "English"
+    assert language.reply_instruction("எனக்கு ஒரு மோசடி அழைப்பு") == "English"
+    assert language.reply_instruction("मला फोन आला आहे") == "Marathi"
+    assert "Hinglish" in language.reply_instruction("mera paisa kat gaya, maine OTP diya tha")
