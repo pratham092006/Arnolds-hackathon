@@ -35,6 +35,7 @@ export interface EvidenceFile {
   sha256: string;
   uploaded_at: string;
   extracted: ExtractedEvidence | null;
+  server_id?: number; // set once uploaded to the FastAPI back end
 }
 
 export type Level = 0 | 1 | 2 | 3 | 4;
