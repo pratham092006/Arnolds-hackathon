@@ -10,8 +10,10 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
+
+from app.clock import utcnow
 
 MAX_BYTES = 10 * 1024 * 1024
 TIMEOUT_SECONDS = 20
@@ -67,7 +69,7 @@ def read_evidence(data: bytes, *, language: str = "eng") -> OCRResult:
     executable = shutil.which(engine)
     if executable is None:
         raise OCRUnavailable(f"Install {engine} to read this evidence")
-    uploaded_at = datetime.now(UTC)
+    uploaded_at = utcnow()
     with tempfile.TemporaryDirectory(prefix="cyber-ocr-") as directory:
         path = Path(directory) / "evidence"
         path.write_bytes(data)

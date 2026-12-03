@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import worker
 from app.config import settings
 from app.db import init_db
-from app.routers import admin, ai, checker, complaints, me, officer
+from app.routers import admin, ai, bank, checker, community, complaints, evidence, me, officer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
@@ -35,7 +35,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (me.router, ai.router, complaints.router, officer.router, checker.router, admin.router):
+for r in (me.router, ai.router, complaints.router, officer.router, checker.router, admin.router,
+          evidence.router, bank.router, community.router):
     app.include_router(r)
 
 

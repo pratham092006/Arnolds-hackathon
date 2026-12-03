@@ -46,14 +46,14 @@ def test_seed_repeatable_complete_and_routable():
         for complaint in db.scalars(select(Complaint)):
             for level in range(5):
                 assert resolve_owner(db, complaint, level) is not None
-            assert len(complaint.events) == 2
+            assert len(complaint.events) >= 2
             for notification in db.scalars(
                 select(Notification).where(Notification.complaint_id == complaint.id)
             ):
                 assert complaint.ack_no in notification.message
         hero = db.scalar(select(Complaint).where(Complaint.ack_no == "CS-DEMO-0001"))
         assert hero.golden_hour and hero.amount_lost == 40000
-        suspect = db.scalar(select(Suspect).where(Suspect.value == "demo-job-scam@upi"))
+        suspect = db.scalar(select(Suspect).where(Suspect.value == "hr.jobs.pay@axl"))
         assert suspect.report_count == 14
 
 

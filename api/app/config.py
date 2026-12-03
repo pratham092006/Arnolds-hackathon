@@ -24,5 +24,9 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000"
 
+    # Per-user / per-IP rate limits. Set RATE_LIMIT_ENABLED=false for demo rehearsals, where
+    # everyone files as the same demo citizen.
+    rate_limit_enabled: bool = True
+
 
 settings = Settings()
