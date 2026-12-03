@@ -14,6 +14,18 @@ _SAMPLE_RATE = 16_000
 _MAX_SECONDS = 30
 # Whisper language codes for the app's languages (all are in Whisper's multilingual set).
 LANGUAGES = frozenset({"en", "hi", "mr", "ta", "bn", "te", "gu"})
+# Marathi: Whisper drifts into Hindi or romanised text, so steer it with a Devanagari prompt,
+# drop Latin-letter tokens and require Devanagari output.
+_EXTRA_ARGS = {
+    "mr": ["--suppress-nst", "--suppress-regex", ".*[A-Za-z].*",
+           "--prompt", "मराठी, देवनागरी लिपी: बँक खाते, फसवणूक, पैसे, तक्रार, ओटीपी, व्यवहार."],
+}
+
+
+def _devanagari(text: str) -> bool:
+    return any("\u0904" <= character <= "\u0939" for character in text)
+
+
 _slots = BoundedSemaphore(1)
 
 
@@ -55,7 +67,8 @@ def transcribe(wav: bytes, language: str = "mr") -> str:
             try:
                 subprocess.run(
                     [cli, "-m", model, "-f", str(recording), "-l", language,
-                     "-t", "4", "-nt", "-otxt", "-of", str(result)],
+                     "-t", "4", "-nt", "-otxt", "-of", str(result),
+                     *_EXTRA_ARGS.get(language, [])],
                     check=True,
                     timeout=35,
                     stdout=subprocess.DEVNULL,
@@ -66,6 +79,6 @@ def transcribe(wav: bytes, language: str = "mr") -> str:
                 raise TranscriptionUnavailable("Transcription failed. Try again.") from exc
     finally:
         _slots.release()
-    if not text:
+    if not text or (language == "mr" and not _devanagari(text)):
         raise InvalidAudio("No speech was recognized. Please speak clearly and try again.")
     return " ".join(text.split())

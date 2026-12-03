@@ -31,6 +31,7 @@ def test_marathi_voice_uses_explicit_locale_and_returns_unicode(client, world, m
 
     def run(command, **kwargs):
         assert command[command.index("-l") + 1] == "mr"
+        assert command[command.index("--suppress-regex") + 1] == ".*[A-Za-z].*"
         assert Path(command[command.index("-f") + 1]).is_file()
         result = Path(command[command.index("-of") + 1]).with_suffix(".txt")
         result.write_text(" मला फसवणुकीचा फोन आला. \n", encoding="utf-8")
@@ -53,6 +54,7 @@ def test_every_app_language_is_transcribed_with_its_own_whisper_code(client, wor
 
     def run(command, **kwargs):
         seen.append(command[command.index("-l") + 1])
+        assert "--suppress-regex" not in command  # the Marathi-only filter would drop English
         Path(command[command.index("-of") + 1]).with_suffix(".txt").write_text(
             "मुझे धोखाधड़ी का फोन आया", encoding="utf-8")
 
@@ -75,3 +77,15 @@ def test_voice_without_whisper_installed_says_so(client, world, monkeypatch):
                            files={"file": ("en.wav", sample_wav(), "audio/wav")})
     assert response.status_code == 503
     assert response.json()["detail"] == "Voice input is unavailable on this server."
+
+
+def test_marathi_rejects_output_without_devanagari(client, world, monkeypatch, tmp_path):
+    model = tmp_path / "test-model.bin"
+    model.touch()
+    monkeypatch.setattr(settings, "whisper_cli", "whisper-cli")
+    monkeypatch.setattr(settings, "whisper_model", str(model))
+    monkeypatch.setattr(transcription.subprocess, "run", lambda command, **kw: Path(
+        command[command.index("-of") + 1]).with_suffix(".txt").write_text("[music]", "utf-8"))
+    response = client.post("/ai/transcribe/mr", headers=as_user(world["citizen"]),
+                           files={"file": ("marathi.wav", sample_wav(), "audio/wav")})
+    assert response.status_code == 422
