@@ -458,6 +458,102 @@
         }
       }
     },
+    "/ai/transcribe/{language}": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Transcribe",
+        "description": "A5: transcribe a short recording in one of the app's languages into an editable draft.\n\nThe phone app's in-app browser has no speech recognition, so every language is recorded\non the device and transcribed here with Whisper.",
+        "operationId": "transcribe_ai_transcribe__language__post",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "en",
+                "hi",
+                "mr",
+                "ta",
+                "bn",
+                "te",
+                "gu"
+              ],
+              "type": "string",
+              "title": "Language"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_transcribe_ai_transcribe__language__post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTranscript"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/complaints": {
       "post": {
         "tags": [
@@ -2777,6 +2873,20 @@
         ],
         "title": "BankHoldSummary"
       },
+      "Body_transcribe_ai_transcribe__language__post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_transcribe_ai_transcribe__language__post"
+      },
       "Body_upload_evidence_evidence_post": {
         "properties": {
           "file": {
@@ -4949,6 +5059,33 @@
           "golden_hour"
         ],
         "title": "SlaOut"
+      },
+      "SpeechTranscript": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "hi",
+              "mr",
+              "ta",
+              "bn",
+              "te",
+              "gu"
+            ],
+            "title": "Language"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "language"
+        ],
+        "title": "SpeechTranscript"
       },
       "Status": {
         "type": "string",

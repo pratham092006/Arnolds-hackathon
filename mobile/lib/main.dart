@@ -11,6 +11,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'api.dart';
+import 'device_voice.dart';
 import 'native_demo.dart' show CitizenHome, NativeDemoApp, portalTheme;
 
 void main() => runApp(const CyberSuraksha());
@@ -63,10 +64,11 @@ enum PortalPage {
   }
 }
 
-class _PortalState extends State<Portal> {
+class _PortalState extends State<Portal> with WidgetsBindingObserver {
   static const _channel = MethodChannel('cyber_suraksha/assistant');
   static const _configuredPortalUrl = String.fromEnvironment('WEB_URL');
   final _api = CitizenApi();
+  DeviceVoice? _voice;
   late final _portal = Uri.parse(
     _configuredPortalUrl.isNotEmpty
         ? _configuredPortalUrl
@@ -90,6 +92,7 @@ class _PortalState extends State<Portal> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = WebViewController();
     _beginLoad();
     unawaited(_initialize());
@@ -161,6 +164,7 @@ class _PortalState extends State<Portal> {
             if (!mounted) return;
             final page = Uri.tryParse(url);
             if (page == null || !_samePortal(page)) return;
+            unawaited(_cancelVoice());
             _current = page;
             _requested = page;
             _beginLoad();
@@ -204,6 +208,11 @@ class _PortalState extends State<Portal> {
         onMessageReceived: (message) =>
             unawaited(_shareEvidence(message.message)),
       );
+      await _controller.addJavaScriptChannel(
+        'CyberSurakshaVoice',
+        onMessageReceived: (message) =>
+            unawaited(_handleVoice(message.message)),
+      );
       final platform = _controller.platform;
       if (platform is AndroidWebViewController) {
         await platform.setOnShowFileSelector(_chooseEvidence);
@@ -212,6 +221,64 @@ class _PortalState extends State<Portal> {
       if (mounted) await _load(_portal);
     } on PlatformException {
       _showLoadError();
+    }
+  }
+
+  Future<void> _handleVoice(String message) async {
+    if (message.length > 150) return;
+    final page = Uri.tryParse(await _controller.currentUrl() ?? '');
+    if (!mounted ||
+        page == null ||
+        !_samePortal(page) ||
+        !const ['/report', '/check'].contains(page.path)) {
+      return;
+    }
+    // "start:<id>:<language>", "stop:<id>" or "cancel:<id>". Older pages send no language.
+    final parts = message.split(':');
+    if (parts.length < 2 ||
+        parts.length > 3 ||
+        !RegExp(r'^[a-zA-Z0-9-]{1,72}$').hasMatch(parts[1])) {
+      return;
+    }
+    final action = parts[0];
+    final id = parts[1];
+    final language = parts.length == 3 ? parts[2] : 'mr';
+    if (!DeviceVoice.languages.contains(language)) return;
+    if (action == 'start') {
+      _voice ??= DeviceVoice(_api, _sendVoiceUpdate);
+      await _voice!.start(id, language);
+    } else if (action == 'stop') {
+      await _voice?.stop(id);
+    } else if (action == 'cancel') {
+      await _cancelVoice(id: id);
+    }
+  }
+
+  void _sendVoiceUpdate(String id, String status, [String? text]) {
+    if (!mounted) return;
+    final data = jsonEncode({'id': id, 'status': status, 'text': text});
+    unawaited(
+      _controller
+          .runJavaScript(
+            'window.dispatchEvent(new CustomEvent("cyber-suraksha-voice", {detail: $data}))',
+          )
+          .catchError((Object _) {}),
+    );
+  }
+
+  Future<void> _cancelVoice({String? id, bool notify = false}) async {
+    try {
+      await _voice?.cancel(id: id, notify: notify);
+    } on PlatformException {
+      // A backgrounded recording can already have been stopped by the OS.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_cancelVoice(notify: true));
     }
   }
 
@@ -397,7 +464,9 @@ class _PortalState extends State<Portal> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _loadDeadline?.cancel();
+    unawaited(_voice?.dispose());
     _api.close();
     super.dispose();
   }

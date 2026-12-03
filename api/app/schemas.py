@@ -50,6 +50,14 @@ class NotificationOut(BaseModel):
 # ---------------------------------------------------------------- AI (A2, A3)
 
 
+SpeechLanguage = Literal["en", "hi", "mr", "ta", "bn", "te", "gu"]
+
+
+class SpeechTranscript(BaseModel):
+    text: str
+    language: SpeechLanguage
+
+
 class ClassifyRequest(BaseModel):
     text: str = Field(min_length=10, max_length=8000)
 
