@@ -7,7 +7,7 @@
 // NEXT_PUBLIC_DEMO_ADMIN_ID the I4C admin that may switch the server's demo mode.
 
 import type {
-  AiCheck, CaseEvent, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
+  AiCheck, CaseEvent, ChatTurn, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
   Level, NewComplaintInput, Notification, ScamCheckResult, Status, Verdict,
 } from "./types";
 import { CATEGORIES } from "./categories";
@@ -534,6 +534,15 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
     message_signals: r.reasons.filter((s) => !prefixed(s) && !s.startsWith("Nothing matched")),
     ai: r.ai ?? null,
   };
+}
+
+/** C1: follow-up question about a checked message. Throws when the AI is unavailable. */
+export async function askAssistant(message: string, history: ChatTurn[], question: string): Promise<{ answer: string; model: string }> {
+  return http("/checker/ask", {
+    method: "POST",
+    body: JSON.stringify({ message, history: history.slice(-10), question }),
+    as: DEMO_USER,
+  });
 }
 
 /** C4: adds a report to the suspect registry. Reporting the same identifier twice is not an error. */

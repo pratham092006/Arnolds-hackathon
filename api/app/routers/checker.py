@@ -2,7 +2,7 @@
 
 import re
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,14 @@ from app.db import get_db
 from app.enums import EntityType, Verdict
 from app.models import Entity, Suspect
 from app.rate_limit import checker_limit
-from app.schemas import AiCheck, CheckRequest, CheckResponse, IdentifierVerdict
+from app.schemas import (
+    AiCheck,
+    AskRequest,
+    AskResponse,
+    CheckRequest,
+    CheckResponse,
+    IdentifierVerdict,
+)
 
 router = APIRouter(prefix="/checker", tags=["scam-checker"], dependencies=[Depends(checker_limit)])
 
@@ -102,3 +109,12 @@ def check(body: CheckRequest, db: Session = Depends(get_db)):
         reasons.append("Nothing matched our scam reports or warning signs. Stay careful.")
     return CheckResponse(verdict=verdict, reasons=reasons, identifiers=identifiers,
                          ai=AiCheck(**ai) if ai else None)
+
+
+@router.post("/ask", response_model=AskResponse)
+def ask(body: AskRequest):
+    """C1: follow-up question about a checked message, answered by the AI assistant."""
+    out = scam_check.ask(body.message, [t.model_dump() for t in body.history], body.question)
+    if out is None:
+        raise HTTPException(503, "The AI assistant is not available right now")
+    return out

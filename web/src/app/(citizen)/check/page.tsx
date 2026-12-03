@@ -2,11 +2,12 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { AlertOctagon, AlertTriangle, CheckCircle2, ImageUp, Flag, Loader2, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertOctagon, AlertTriangle, CheckCircle2, ImageUp, Flag, Loader2, Search, ShieldCheck } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
 import { processEvidence, reportSuspect, scamCheck } from "@/citizen/lib/api";
 import { entityKey } from "@/citizen/components/EntityEditor";
-import type { AiCheck, Entity, ScamCheckResult, Verdict } from "@/citizen/lib/types";
+import { AiAssistant } from "@/citizen/components/AiAssistant";
+import type { Entity, ScamCheckResult, Verdict } from "@/citizen/lib/types";
 import type { TKey } from "@/citizen/lib/i18n";
 
 const SAMPLES: { label: TKey; text: string }[] = [
@@ -40,21 +41,6 @@ function summaryOf(res: ScamCheckResult, t: (k: TKey, v?: Record<string, string 
   return t("sum_safe");
 }
 
-const RISK_PILL: Record<AiCheck["risk"], string> = {
-  low: "bg-green-100 text-green-800",
-  medium: "bg-saffron-100 text-saffron-600",
-  high: "bg-red-100 text-red-800",
-};
-
-/** "gemma3:12b" -> "Gemma 3 (12B)"; "claude" -> "Claude". */
-function modelName(model: string): string {
-  if (model === "claude") return "Claude";
-  const [name, size] = model.split(":");
-  const pretty = name.replace(/^([a-z]+)(\d.*)?$/, (_, n: string, v?: string) =>
-    n.charAt(0).toUpperCase() + n.slice(1) + (v ? ` ${v}` : ""));
-  return size ? `${pretty} (${size.toUpperCase()})` : pretty;
-}
-
 const PILL: Record<Verdict, string> = {
   reported: "bg-red-100 text-red-800",
   suspicious: "bg-saffron-100 text-saffron-600",
@@ -67,6 +53,7 @@ export default function CheckPage() {
   const [busy, setBusy] = useState(false);
   const [ocr, setOcr] = useState<number | null>(null);
   const [res, setRes] = useState<ScamCheckResult | null>(null);
+  const [checked, setChecked] = useState("");
   const [reported, setReported] = useState<Set<string>>(new Set());
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -75,6 +62,7 @@ export default function CheckPage() {
     setBusy(true);
     try {
       setRes(await scamCheck(text));
+      setChecked(text);
     } finally {
       setBusy(false);
     }
@@ -164,22 +152,7 @@ export default function CheckPage() {
           </div>
 
           {res.ai ? (
-            <div className="card p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold text-navy-900 flex items-center gap-2">
-                  <Sparkles size={18} className="text-navy-700" /> {t("ai_title")}
-                </h2>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${RISK_PILL[res.ai.risk]}`}>
-                  {t(`ai_risk_${res.ai.risk}` as TKey)}
-                </span>
-              </div>
-              <p className="mt-2 text-slate-800">{res.ai.explanation}</p>
-              <p className="mt-2 text-xs text-slate-500">
-                {res.ai.model === "cache"
-                  ? t("ai_cache")
-                  : t(res.ai.model === "claude" ? "ai_cloud" : "ai_local", { model: modelName(res.ai.model) })}
-              </p>
-            </div>
+            <AiAssistant key={checked} ai={res.ai} message={checked} />
           ) : (
             <p className="text-xs text-slate-500">{t("ai_off")}</p>
           )}
