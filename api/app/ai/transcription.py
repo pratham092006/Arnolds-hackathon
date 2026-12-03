@@ -70,7 +70,7 @@ def transcribe(wav: bytes, language: str = "mr") -> str:
                      "-t", "4", "-nt", "-otxt", "-of", str(result),
                      *_EXTRA_ARGS.get(language, [])],
                     check=True,
-                    timeout=35,
+                    timeout=60,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )

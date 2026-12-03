@@ -64,7 +64,7 @@ export async function transcribeSpeech(audio: Blob, language: string, signal?: A
   const result = await http<{ text: string }>(`/ai/transcribe/${encodeURIComponent(language)}`, {
     method: "POST",
     body: form,
-    signal: deadline(45_000, signal),
+    signal: deadline(90_000, signal),
   });
   return result.text;
 }

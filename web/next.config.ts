@@ -14,6 +14,8 @@ const apiProxy = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // The /backend proxy gives up after 30 s by default; Whisper on a laptop can take longer.
+  experimental: { proxyTimeout: 90_000 },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
