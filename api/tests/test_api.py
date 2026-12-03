@@ -1,6 +1,6 @@
 """End-to-end through HTTP: Ramesh files, SI Patil acts, the SP sees escalations, Priya checks."""
 
-from app.models import Suspect
+from app.models import Complaint, Suspect
 from tests.conftest import as_user
 
 
@@ -81,6 +81,46 @@ def test_supervisor_escalation_queue_after_demo_scan(client, world):
         tracker = client.get(f"/complaints/{c['id']}", headers=as_user(world["citizen"])).json()
         assert tracker["escalation_history"][-1]["action_code"] == "escalated"
         assert tracker["can_request_escalation"] is True
+    finally:
+        client.put("/admin/demo-mode", headers=i4c, json={"enabled": False})
+
+
+def test_fast_forward_escalates_without_waiting(client, world):
+    c = file(client, world)  # normal mode: 30-minute golden-hour clock
+    i4c = as_user(world["i4c"])
+    r = client.post("/admin/escalation/fast-forward", headers=i4c, json={"ack_no": c["ack_no"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["from_level"] == 0 and r.json()["level"] == 1
+    queue = client.get("/supervisor/escalations", headers=as_user(world["sho"])).json()
+    assert any(i["id"] == c["id"] for i in queue)
+    tracker = client.get(f"/complaints/{c['id']}", headers=as_user(world["citizen"])).json()
+    assert "fast-forwarded" in tracker["escalation_history"][-1]["note"]
+    # Climb to the top of the ladder, then it refuses.
+    for _ in range(3):
+        assert client.post("/admin/escalation/fast-forward", headers=i4c,
+                           json={"ack_no": c["ack_no"]}).status_code == 200
+    r = client.post("/admin/escalation/fast-forward", headers=i4c, json={"ack_no": c["ack_no"]})
+    assert r.status_code == 409
+
+
+def test_fast_forward_requires_i4c_and_known_case(client, world):
+    c = file(client, world)
+    body = {"ack_no": c["ack_no"]}
+    sp = as_user(world["sp"])
+    assert client.post("/admin/escalation/fast-forward", headers=sp, json=body).status_code == 403
+    i4c = as_user(world["i4c"])
+    assert client.post("/admin/escalation/fast-forward", headers=i4c,
+                       json={"ack_no": "NOPE"}).status_code == 404
+
+
+def test_demo_mode_speeds_up_clocks_already_running(client, world, db):
+    c = file(client, world)  # filed before demo mode: real deadline
+    i4c = as_user(world["i4c"])
+    try:
+        client.put("/admin/demo-mode", headers=i4c, json={"enabled": True, "seconds_per_hour": 1})
+        db.expire_all()
+        row = db.get(Complaint, c["id"])
+        assert (row.sla_due_at - row.sla_started_at).total_seconds() < 5
     finally:
         client.put("/admin/demo-mode", headers=i4c, json={"enabled": False})
 

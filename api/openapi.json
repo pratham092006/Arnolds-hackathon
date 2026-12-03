@@ -1744,7 +1744,7 @@
           "admin"
         ],
         "summary": "Set Demo Mode",
-        "description": "Hours become seconds. Only affects SLA clocks started after the switch.",
+        "description": "Hours become seconds. Clocks already running are re-timed, keeping the share used.",
         "operationId": "set_demo_mode_admin_demo_mode_put",
         "parameters": [
           {
@@ -1866,6 +1866,84 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/escalation/fast-forward": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Fast Forward",
+        "description": "Demo: breach one case's SLA now so judges see the escalation without waiting.",
+        "operationId": "fast_forward_admin_escalation_fast_forward_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FastForwardIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FastForwardOut"
                 }
               }
             }
@@ -4108,6 +4186,49 @@
         },
         "type": "object",
         "title": "ExtractedFields"
+      },
+      "FastForwardIn": {
+        "properties": {
+          "ack_no": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Ack No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ack_no"
+        ],
+        "title": "FastForwardIn"
+      },
+      "FastForwardOut": {
+        "properties": {
+          "complaint_id": {
+            "type": "integer",
+            "title": "Complaint Id"
+          },
+          "ack_no": {
+            "type": "string",
+            "title": "Ack No"
+          },
+          "from_level": {
+            "type": "integer",
+            "title": "From Level"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_id",
+          "ack_no",
+          "from_level",
+          "level"
+        ],
+        "title": "FastForwardOut"
       },
       "FeedbackInput": {
         "properties": {

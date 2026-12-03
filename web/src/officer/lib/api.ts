@@ -222,6 +222,9 @@ export const api = {
     http<DemoMode>("/admin/demo-mode", as, { method: "PUT", body: JSON.stringify(d) }),
   scan: (as: number) =>
     http<{ escalated: number[]; warned: number[] }>("/admin/escalation/scan", as, { method: "POST" }),
+  fastForward: (as: number, ack_no: string) =>
+    http<{ complaint_id: number; ack_no: string; from_level: number; level: number }>(
+      "/admin/escalation/fast-forward", as, post({ ack_no })),
   stats: () => http<StateStats[]>("/public/stats", null),
   trends: () => http<Trend[]>("/public/trends", null),
 };

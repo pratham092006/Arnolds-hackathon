@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ChevronRight, Gauge, Play } from "lucide-react";
+import { ChevronRight, FastForward, Gauge, Play } from "lucide-react";
 import { api, BASE, inr, STATUS_LABEL, ago, type DemoMode, type QueueItem } from "@/officer/lib/api";
 import { ErrorNote, GoldenTag, LevelTag, SlaClock, usePoll, useStaff } from "@/officer/components/Staff";
 
@@ -104,6 +104,7 @@ function DemoControls() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [speed, setSpeed] = useState(2);
+  const [ack, setAck] = useState("");
 
   async function toggle() {
     if (!data) return;
@@ -131,6 +132,21 @@ function DemoControls() {
     }
   }
 
+  /** Breach one case's SLA right now: the real escalation path runs, no waiting. */
+  async function fastForward(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ack.trim()) return;
+    setBusy(true);
+    try {
+      const r = await api.fastForward(persona.id, ack.trim());
+      setMsg(`${r.ack_no} escalated L${r.from_level} → L${r.level}. Press again to climb the next level.`);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section aria-labelledby="demo-h" className="rounded-xl border border-saffron-500/40 bg-saffron-50 p-4">
       <h2 id="demo-h" className="flex items-center gap-2 font-semibold text-navy-900"><Gauge size={18} aria-hidden /> Demo controls</h2>
@@ -151,6 +167,14 @@ function DemoControls() {
           <Play size={14} aria-hidden /> Run escalation scan now
         </button>
       </div>
+      <form onSubmit={fastForward} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor="ff-ack">Skip the wait on case</label>
+        <input id="ff-ack" value={ack} onChange={(e) => setAck(e.target.value)} placeholder="Acknowledgement no."
+          className="w-48 rounded border border-slate-300 bg-white px-2 py-1" />
+        <button type="submit" disabled={busy || !ack.trim()} className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-3 py-1.5 font-medium text-white hover:bg-red-600 disabled:opacity-50">
+          <FastForward size={14} aria-hidden /> Fast-forward SLA (escalate now)
+        </button>
+      </form>
       {msg && <p className="mt-2 text-sm text-slate-700" role="status">{msg}</p>}
     </section>
   );

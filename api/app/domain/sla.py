@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.clock import sla_delta
-from app.enums import Level
+from app.enums import Level, Status
 from app.models import Complaint, SlaPolicy
 
 H = 60  # minutes per hour
@@ -64,3 +64,28 @@ def elapsed_pct(complaint: Complaint, now: datetime) -> float:
     if total <= 0:
         return 100.0
     return 100.0 * (now - complaint.sla_started_at).total_seconds() / total
+
+
+def rescale_open_clocks(db: Session, now: datetime) -> int:
+    """Re-time running SLA clocks after demo mode is switched, keeping the share already used.
+
+    Without this, a case filed before demo mode was turned on keeps its real 30-minute (or
+    24-hour) deadline. Returns how many clocks were changed.
+    """
+    rows = db.scalars(
+        select(Complaint).where(
+            Complaint.status != Status.CLOSED,
+            Complaint.paused.is_(False),
+            Complaint.sla_due_at.is_not(None),
+            Complaint.sla_started_at.is_not(None),
+        )
+    ).all()
+    for c in rows:
+        minutes = sla_minutes(db, c)
+        if minutes is None:
+            continue
+        used = min(max(elapsed_pct(c, now), 0.0), 100.0) / 100.0
+        span = sla_delta(minutes)
+        c.sla_started_at = now - span * used
+        c.sla_due_at = c.sla_started_at + span
+    return len(rows)

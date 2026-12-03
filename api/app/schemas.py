@@ -362,6 +362,17 @@ class DemoMode(BaseModel):
     seconds_per_hour: float = Field(default=1.0, gt=0, le=3600)
 
 
+class FastForwardIn(BaseModel):
+    ack_no: str = Field(min_length=1, max_length=32)
+
+
+class FastForwardOut(BaseModel):
+    complaint_id: int
+    ack_no: str
+    from_level: int
+    level: int
+
+
 class ScanOut(BaseModel):
     escalated: list[int]
     warned: list[int]
