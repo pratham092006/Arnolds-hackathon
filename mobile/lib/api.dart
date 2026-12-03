@@ -126,6 +126,24 @@ class CitizenApi {
     }()) as Json;
   }
 
+  Future<String> transcribeMarathi(Uint8List wav) async {
+    final data = await _read(() async {
+      final request =
+          http.MultipartRequest('POST', Uri.parse('$baseUrl/ai/transcribe/mr'))
+            ..headers.addAll(await _requestHeaders())
+            ..files.add(
+              http.MultipartFile.fromBytes(
+                'file',
+                wav,
+                filename: 'recording.wav',
+                contentType: http.MediaType('audio', 'wav'),
+              ),
+            );
+      return http.Response.fromStream(await _client.send(request));
+    }()) as Json;
+    return data['text'] as String;
+  }
+
   Future<dynamic> _read(Future<http.Response> pending) async {
     final http.Response response;
     try {

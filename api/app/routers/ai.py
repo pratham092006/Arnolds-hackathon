@@ -1,10 +1,16 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from app.ai import classifier, extractor
+from app.ai import classifier, extractor, transcription
 from app.auth import current_user
 from app.rate_limit import ai_limit
-from app.schemas import ClassifyRequest, ClassifyResponse, ExtractRequest, ExtractResponse
+from app.schemas import (
+    ClassifyRequest,
+    ClassifyResponse,
+    ExtractRequest,
+    ExtractResponse,
+    SpeechTranscript,
+)
 
 router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(current_user), Depends(ai_limit)])
 
@@ -19,3 +25,17 @@ async def classify(body: ClassifyRequest):
 async def extract(body: ExtractRequest):
     """A3: pull UPI IDs, phones, URLs, UTRs and amounts out of OCR text or a pasted message."""
     return await run_in_threadpool(extractor.extract, body.text)
+
+@router.post("/transcribe/mr", response_model=SpeechTranscript)
+async def transcribe_marathi(file: UploadFile):
+    """A5: transcribe a short Marathi recording into an editable complaint draft."""
+    wav = await file.read(transcription.MAX_AUDIO_BYTES + 1)
+    if len(wav) > transcription.MAX_AUDIO_BYTES:
+        raise HTTPException(413, "The voice recording is too large.")
+    try:
+        text = await run_in_threadpool(transcription.transcribe_marathi, wav)
+    except transcription.InvalidAudio as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except transcription.TranscriptionUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return SpeechTranscript(text=text)

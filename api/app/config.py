@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     local_llm_timeout_seconds: float = 30.0
     local_llm_first: bool = False
 
+    # Optional local, multilingual whisper.cpp executable and model for A5 voice input.
+    whisper_cli: str | None = None
+    whisper_model: str | None = None
+
     # Escalation engine
     escalation_scan_seconds: int = 30
     demo_mode: bool = False

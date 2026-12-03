@@ -458,6 +458,84 @@
         }
       }
     },
+    "/ai/transcribe/mr": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Transcribe Marathi",
+        "description": "A5: transcribe a short Marathi recording into an editable complaint draft.",
+        "operationId": "transcribe_marathi_ai_transcribe_mr_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_transcribe_marathi_ai_transcribe_mr_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTranscript"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/complaints": {
       "post": {
         "tags": [
@@ -2673,6 +2751,20 @@
         ],
         "title": "BankHoldSummary"
       },
+      "Body_transcribe_marathi_ai_transcribe_mr_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_transcribe_marathi_ai_transcribe_mr_post"
+      },
       "Body_upload_evidence_evidence_post": {
         "properties": {
           "file": {
@@ -4803,6 +4895,25 @@
           "golden_hour"
         ],
         "title": "SlaOut"
+      },
+      "SpeechTranscript": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "language": {
+            "type": "string",
+            "const": "mr",
+            "title": "Language",
+            "default": "mr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SpeechTranscript"
       },
       "Status": {
         "type": "string",

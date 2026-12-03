@@ -81,3 +81,16 @@ RLS, so API authentication and jurisdiction checks remain necessary. Do not expo
 the private helper schema in the Data API. See the
 [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
 Hosted storage buckets are not configured by this migration.
+
+### Marathi dictation (A5)
+
+Install `whisper.cpp` and download a **multilingual** GGML model such as
+`ggml-small-q5_1.bin` from its model repository. Set `WHISPER_CLI` and
+`WHISPER_MODEL` in the API environment to their absolute paths, then restart the
+API. Keep the model outside Git.
+
+The Marathi mic in the browser uses a secure context (HTTPS or localhost).
+Updated iOS and Android builds capture audio with the system microphone and
+can use the local demo API. Each clip is limited to 30 seconds, processed locally
+by Whisper on the API host, and removed after transcription. The text is inserted
+into the editable field. The user still submits the report or sends the message.

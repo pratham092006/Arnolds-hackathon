@@ -41,6 +41,17 @@ async function http<T>(path: string, init?: RequestInit & { as?: string }): Prom
   return (res.status === 204 ? undefined : res.json()) as Promise<T>;
 }
 
+export async function transcribeMarathi(audio: Blob, signal?: AbortSignal): Promise<string> {
+  const form = new FormData();
+  form.append("file", audio, "recording.wav");
+  const result = await http<{ text: string }>("/ai/transcribe/mr", {
+    method: "POST",
+    body: form,
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(45_000)]) : AbortSignal.timeout(45_000),
+  });
+  return result.text;
+}
+
 // ------------------------------------------------------------------ API shapes (subset)
 
 type ApiEntity = { type: Exclude<EntityType, "amount">; value: string };
