@@ -257,6 +257,13 @@ export const en = {
   fb_thanks: "Thank you. Your rating helps us improve.",
   fb_review: "A senior officer has been asked to review how your case was handled.",
   hold_rejected: "Bank could not hold the money",
+  pincode: "Pincode (optional)",
+  pincode_hint: "Sends your complaint to the nearest police station.",
+  info_title: "The officer needs more information from you",
+  info_paused: "Your case timer is paused until you reply. It restarts with the time that was left.",
+  info_reply_ph: "Type your answer here",
+  info_send: "Send reply",
+  info_short: "Please write at least a few words.",
 };
 
 export type TKey = keyof typeof en;
