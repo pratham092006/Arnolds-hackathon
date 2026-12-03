@@ -17,6 +17,7 @@ from app.config import settings
 from app.db import get_db
 from app.enums import Role
 from app.models import User
+from app.validation import MAX_DATABASE_ID
 
 
 def token_claims(authorization: str | None) -> dict:
@@ -37,7 +38,7 @@ def token_claims(authorization: str | None) -> dict:
 def current_user(
     db: Session = Depends(get_db),
     authorization: str | None = Header(default=None),
-    x_demo_user: int | None = Header(default=None),
+    x_demo_user: int | None = Header(default=None, ge=1, le=MAX_DATABASE_ID),
 ) -> User:
     if settings.supabase_jwt_secret:
         claims = token_claims(authorization)

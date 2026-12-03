@@ -1,6 +1,6 @@
 """Officer and supervisor side: queue (E1), case view (E2), escalation queue (E3)."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,7 @@ from app.schemas import (
     OfficerOut,
     QueueItem,
 )
+from app.validation import MAX_DATABASE_ID, PathId
 from app.views import officer_case, queue_item, sla_out, user_out
 
 router = APIRouter(tags=["officer"])
@@ -40,7 +41,7 @@ _PRIORITY = (Complaint.golden_hour.desc(), Complaint.sla_due_at.is_(None),
              Complaint.sla_due_at.asc(), Complaint.id)
 
 
-def _readable_case(db: Session, complaint_id: int, officer: User) -> Complaint:
+def _readable_case(db: Session, complaint_id: PathId, officer: User) -> Complaint:
     c = db.get(Complaint, complaint_id)
     if c is None or not (cases.can_act(db, c, officer) or in_jurisdiction(db, c, officer)):
         raise HTTPException(404, "case not found")
@@ -59,7 +60,7 @@ def my_queue(db: Session = Depends(get_db), officer: User = Depends(officer_only
 
 
 @router.get("/officer/cases/{complaint_id}", response_model=OfficerCaseOut)
-def case_view(complaint_id: int, db: Session = Depends(get_db),
+def case_view(complaint_id: PathId, db: Session = Depends(get_db),
               officer: User = Depends(officer_only)):
     c = _readable_case(db, complaint_id, officer)
     now = utcnow()
@@ -70,7 +71,7 @@ def case_view(complaint_id: int, db: Session = Depends(get_db),
 
 
 @router.post("/officer/cases/{complaint_id}/actions", response_model=OfficerCaseOut)
-def case_action(complaint_id: int, body: OfficerActionRequest, db: Session = Depends(get_db),
+def case_action(complaint_id: PathId, body: OfficerActionRequest, db: Session = Depends(get_db),
                 officer: User = Depends(officer_only)):
     c = _readable_case(db, complaint_id, officer)
     now = utcnow()
@@ -80,7 +81,7 @@ def case_action(complaint_id: int, body: OfficerActionRequest, db: Session = Dep
 
 
 @router.post("/officer/cases/{complaint_id}/assign", response_model=OfficerCaseOut)
-def assign_new_io(complaint_id: int, body: AssignRequest, db: Session = Depends(get_db),
+def assign_new_io(complaint_id: PathId, body: AssignRequest, db: Session = Depends(get_db),
                   supervisor: User = Depends(supervisor_only)):
     """Rule 7: de-escalation. A supervisor assigns a fresh IO; the case returns to L0."""
     c = _readable_case(db, complaint_id, supervisor)
@@ -143,7 +144,7 @@ def _stations_in_area(sup: User):
 
 
 @router.get("/officer/officers", response_model=list[OfficerOut])
-def officers_in_area(station_id: int | None = None, db: Session = Depends(get_db),
+def officers_in_area(station_id: int | None = Query(None, ge=1, le=MAX_DATABASE_ID), db: Session = Depends(get_db),
                      sup: User = Depends(supervisor_only)):
     """Investigating officers a supervisor may assign (rule 7), least loaded first."""
     open_cases = (

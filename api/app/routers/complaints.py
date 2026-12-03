@@ -19,13 +19,14 @@ from app.rate_limit import complaint_limit
 from app.routers.errors import domain_errors
 from app.schemas import ComplaintCreate, ComplaintOut, EscalationRequest, InfoReply
 from app.station_routing import choose_station
+from app.validation import PathId
 from app.views import citizen_complaint
 
 router = APIRouter(prefix="/complaints", tags=["complaints"])
 citizen_only = require_roles(Role.CITIZEN)
 
 
-def _own_complaint(db: Session, complaint_id: int, user: User) -> Complaint:
+def _own_complaint(db: Session, complaint_id: PathId, user: User) -> Complaint:
     c = db.get(Complaint, complaint_id)
     if c is None or c.citizen_id != user.id:
         raise HTTPException(404, "complaint not found")
@@ -88,14 +89,14 @@ def my_complaints(db: Session = Depends(get_db), user: User = Depends(citizen_on
 
 
 @router.get("/{complaint_id}", response_model=ComplaintOut)
-def get_complaint(complaint_id: int, db: Session = Depends(get_db),
+def get_complaint(complaint_id: PathId, db: Session = Depends(get_db),
                   user: User = Depends(citizen_only)):
     """D1-D3: tracker with step timeline, SLA countdown and escalation history."""
     return citizen_complaint(db, _own_complaint(db, complaint_id, user), utcnow())
 
 
 @router.post("/{complaint_id}/info", response_model=ComplaintOut)
-def provide_info(complaint_id: int, body: InfoReply, db: Session = Depends(get_db),
+def provide_info(complaint_id: PathId, body: InfoReply, db: Session = Depends(get_db),
                  user: User = Depends(citizen_only)):
     c = _own_complaint(db, complaint_id, user)
     now = utcnow()
@@ -105,7 +106,7 @@ def provide_info(complaint_id: int, body: InfoReply, db: Session = Depends(get_d
 
 
 @router.post("/{complaint_id}/escalate", response_model=ComplaintOut)
-def request_escalation(complaint_id: int, body: EscalationRequest,
+def request_escalation(complaint_id: PathId, body: EscalationRequest,
                        db: Session = Depends(get_db), user: User = Depends(citizen_only)):
     """D5 / rule 6: citizen-triggered escalation, once per level, with a reason."""
     c = _own_complaint(db, complaint_id, user)

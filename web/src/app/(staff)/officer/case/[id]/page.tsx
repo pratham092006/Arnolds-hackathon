@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, FileText, RefreshCw, ShieldAlert, UserRoundCog } from "lucide-react";
 import {
   ACTION_LABEL, EVENT_LABEL, STATUS_LABEL, SUPERVISOR_ROLES, actionsFor, api, inr, openEvidence, utc,
   type EvidenceItem, type OfficerCase, type Officer,
 } from "@/officer/lib/api";
-import { ErrorNote, GoldenTag, LevelTag, SlaClock, useStaff } from "@/officer/components/Staff";
+import { ErrorNote, GoldenTag, LevelTag, SlaClock, usePoll, useStaff } from "@/officer/components/Staff";
 
 /**
  * E2: case view. Every GET of a case is written to the audit log as a "view" (E5), so this
@@ -16,26 +16,22 @@ import { ErrorNote, GoldenTag, LevelTag, SlaClock, useStaff } from "@/officer/co
  */
 export default function CasePage() {
   const { id } = useParams<{ id: string }>();
-  const caseId = Number(id);
+  return <CaseDetails key={id} caseId={Number(id)} />;
+}
+
+function CaseDetails({ caseId }: { caseId: number }) {
   const { persona } = useStaff();
-  const [c, setC] = useState<OfficerCase | null>(null);
-  const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setC(await api.case(persona.id, caseId));
-      setEvidence(await api.evidence(persona.id, caseId).catch(() => []));
-      setError(null);
-    } catch (e) {
-      setC(null);
-      setError(e instanceof Error ? e.message : "Could not load the case");
-    }
-  }, [persona.id, caseId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { data, error, refresh: load, setData, setError } = usePoll<{
+    c: OfficerCase; evidence: EvidenceItem[];
+  }>(async () => {
+    const [c, evidence] = await Promise.all([
+      api.case(persona.id, caseId), api.evidence(persona.id, caseId),
+    ]);
+    return { c, evidence };
+  }, 0, [persona.id, caseId]);
+  const c = data?.c ?? null;
+  const evidence = data?.evidence ?? [];
+  const setC = (c: OfficerCase) => setData((previous) => previous ? { ...previous, c } : null);
 
   if (!c) {
     return (

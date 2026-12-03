@@ -57,6 +57,28 @@ The IDs depend on seed order; check with `select id, name from users`. `src/citi
 
 **Still kept on the device:** the narrative, bank and UTR in the citizen view (the API's citizen view doesn't return them; bank and UTR are appended to the narrative, UTR is also sent as a `txn_id` entity), whether a call-back was booked, and the citizen's own rating (no GET for either).
 
+## Staff authentication
+
+Staff screens read `/auth/config` from the API before making private requests.
+Demo mode keeps the persona switcher. When the API enables JWT authentication,
+staff sign in with their administrator-provisioned Supabase email/password account;
+requests and evidence downloads send the session Bearer token, never `X-Demo-User`.
+The UI resolves identity and role from the API's verified `/me` response.
+The public dashboard remains available without signing in.
+
+For hosted staff sign-in, set `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` in the web build environment and configure the API's
+matching `SUPABASE_JWT_SECRET`. The existing backend verifier supports HS256 tokens;
+the Supabase project's signing configuration must match. Provision staff in Supabase
+Auth and link their UUIDs to the appropriate `users.auth_uid` records through trusted
+administration. Browser session tokens use sessionStorage and refresh through the
+official Supabase client. Never expose service-role keys or signing secrets in web
+environment variables. Docker accepts both public settings as build arguments;
+the included Compose stack intentionally stays in local demo-auth mode.
+
+Run `npm test` for authentication-header and out-of-order-response regressions
+(Node 22.18+ supports the TypeScript test imports).
+
 ## Demo mode
 
 Use the footer toggle. It shrinks SLA hours to seconds, so judges can watch a Golden Hour case climb L0 → L1 → L2 live.

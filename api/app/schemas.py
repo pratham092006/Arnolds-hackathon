@@ -6,6 +6,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.enums import ActionCode, EntityType, Role, Status, Verdict
+from app.validation import DatabaseId
 
 # ---------------------------------------------------------------- shared
 
@@ -94,7 +95,7 @@ class ExtractResponse(BaseModel):
 
 class ComplaintCreate(BaseModel):
     pincode: str | None = Field(None, pattern=r"^[1-9][0-9]{5}$")
-    district_id: int | None = Field(None, gt=0)
+    district_id: DatabaseId | None = None
     narrative: str = Field(min_length=10, max_length=8000)
     language: str = "en"
     # If the citizen accepted or overrode the AI suggestion, send it; otherwise the API classifies.
@@ -104,9 +105,9 @@ class ComplaintCreate(BaseModel):
     category_overridden: bool = False
     amount_lost: float = Field(default=0, ge=0)
     transaction_at: datetime | None = Field(None, description="UTC, naive or with offset")
-    station_id: int | None = None
+    station_id: DatabaseId | None = None
     entities: list[EntityIO] = []
-    evidence_ids: list[int] = []
+    evidence_ids: list[DatabaseId] = []
 
 
 class TimelineStep(BaseModel):
@@ -211,7 +212,7 @@ class OfficerActionRequest(BaseModel):
 
 
 class AssignRequest(BaseModel):
-    io_id: int
+    io_id: DatabaseId
     note: str = Field(min_length=3, max_length=1000)
 
 

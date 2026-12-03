@@ -28,8 +28,8 @@ export default function DashboardPage() {
       {stats.data && (
         <div className="grid gap-3 sm:grid-cols-3">
           <Kpi label="Complaints" value={total.toLocaleString("en-IN")} />
-          <Kpi label="Answered within SLA" value={compliance == null ? "—" : `${compliance}%`} />
-          <Kpi label="Reached I4C (all levels missed)" value={String(escalatedToI4C)} />
+          <Kpi label="No recorded SLA breach" value={compliance == null ? "—" : `${compliance}%`} />
+          <Kpi label="Escalations to I4C" value={String(escalatedToI4C)} />
         </div>
       )}
 

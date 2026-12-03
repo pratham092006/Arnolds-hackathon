@@ -15,6 +15,12 @@ from app.views import user_out
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+@router.get("/config")
+def auth_config() -> dict[str, str]:
+    """Public capability flag only; never returns credentials or account details."""
+    return {"mode": "session" if settings.supabase_jwt_secret else "demo"}
+
+
 def _last10(phone: str) -> str:
     return "".join(ch for ch in phone if ch.isdigit())[-10:]
 

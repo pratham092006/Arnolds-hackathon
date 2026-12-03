@@ -16,6 +16,7 @@ from app.domain.notify import notify
 from app.enums import ActionCode, Role
 from app.models import BankHoldRequest, CallbackRequest, Complaint, User
 from app.routers.complaints import _own_complaint
+from app.validation import PathId
 
 router = APIRouter(tags=["golden-hour-bank-simulation"])
 
@@ -49,7 +50,7 @@ class CallbackCreate(BaseModel):
 
 @router.post("/complaints/{complaint_id}/bank-hold", response_model=HoldOut, status_code=201)
 def request_hold(
-    complaint_id: int,
+    complaint_id: PathId,
     body: HoldCreate,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(Role.CITIZEN)),
@@ -92,7 +93,7 @@ def bank_queue(db: Session = Depends(get_db), user: User = Depends(require_roles
 
 @router.post("/bank/requests/{request_id}/status", response_model=HoldOut)
 def update_hold(
-    request_id: int,
+    request_id: PathId,
     body: HoldUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(Role.BANK)),
@@ -127,7 +128,7 @@ def update_hold(
 
 @router.post("/complaints/{complaint_id}/callback", status_code=201)
 def callback(
-    complaint_id: int,
+    complaint_id: PathId,
     body: CallbackCreate,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(Role.CITIZEN)),

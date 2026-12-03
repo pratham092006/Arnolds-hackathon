@@ -2,16 +2,46 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type SetStateAction } from "react";
 import { Bell, ShieldCheck, Timer } from "lucide-react";
 import { api, BASE, PERSONAS, SUPERVISOR_ROLES, type Notification, type Persona, type Sla, utc, ago } from "@/officer/lib/api";
+import { LatestRequest } from "@/officer/lib/latest-request";
+import { setStaffAuthMode } from "@/officer/lib/session";
+import { useStaffSession } from "@/officer/lib/use-staff-session";
+import type { StaffAuthMode } from "@/officer/lib/auth-headers";
 
 // ------------------------------------------------------------------ persona (demo login)
 
 const KEY = "cs_staff_persona";
-const StaffCtx = createContext<{ persona: Persona; setPersona: (id: number) => void } | null>(null);
+const StaffCtx = createContext<{
+  persona: Persona; setPersona: (id: number) => void;
+  demo: boolean; authenticated: boolean; signOut?: () => Promise<void>;
+} | null>(null);
 
 export function StaffProvider({ children }: { children: React.ReactNode }) {
+  const [mode, setMode] = useState<StaffAuthMode>("checking");
+  useEffect(() => {
+    if (!BASE) { setStaffAuthMode("demo"); setMode("demo"); return; }
+    const controller = new AbortController();
+    fetch(`${BASE}/auth/config`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not read authentication mode");
+        const { mode } = await response.json();
+        if (mode !== "demo" && mode !== "session") throw new Error("Unknown authentication mode");
+        if (!controller.signal.aborted) { setStaffAuthMode(mode); setMode(mode); }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) { setStaffAuthMode("error"); setMode("error"); }
+      });
+    return () => controller.abort();
+  }, []);
+  if (mode === "checking") return <p role="status" className="p-6">Connecting to the staff console…</p>;
+  if (mode === "error") return <p role="alert" className="p-6">The staff service is unavailable. Refresh to retry.</p>;
+  return mode === "demo" ? <DemoStaffProvider>{children}</DemoStaffProvider>
+    : <AuthenticatedStaff>{children}</AuthenticatedStaff>;
+}
+
+function DemoStaffProvider({ children }: { children: React.ReactNode }) {
   const [id, setId] = useState<number>(PERSONAS[0].id);
   useEffect(() => {
     try {
@@ -30,7 +60,50 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
   const persona = PERSONAS.find((p) => p.id === id) ?? PERSONAS[0];
-  return <StaffCtx.Provider value={{ persona, setPersona }}>{children}</StaffCtx.Provider>;
+  // Remount private screens when identity changes so forms and old case data disappear immediately.
+  return <StaffCtx.Provider key={id} value={{ persona, setPersona, demo: true, authenticated: true }}>{children}</StaffCtx.Provider>;
+}
+
+function AuthenticatedStaff({ children }: { children: React.ReactNode }) {
+  const session = useStaffSession();
+  const publicPage = usePathname() === "/dashboard";
+  const persona = session.persona ?? { id: 0, name: "Visitor", role: "io" as const, title: "Public access" };
+  const context = { persona, setPersona: () => {}, demo: false,
+    authenticated: Boolean(session.persona), signOut: session.signOut };
+  return <StaffCtx.Provider key={session.persona?.id ?? "signed-out"} value={context}>
+    {publicPage || session.persona ? children : session.loading
+      ? <p role="status" className="p-6">Checking your staff account…</p>
+      : <StaffSignIn session={session} />}
+  </StaffCtx.Provider>;
+}
+
+function StaffSignIn({ session }: { session: ReturnType<typeof useStaffSession> }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setError(null);
+    try { await session.signIn(email, password); }
+    catch { setError("Sign-in failed. Check your email and password, then try again."); }
+    finally { setPassword(""); setBusy(false); }
+  }
+  return <main className="mx-auto max-w-sm space-y-4 p-6">
+    <h1 className="text-2xl font-bold">Staff sign-in</h1>
+    <p className="text-sm">Use the staff account provided by your administrator.</p>
+    <ErrorNote error={session.error ?? error} />
+    {!session.configured ? <p role="alert">Staff sign-in has not been configured. Contact your administrator.</p> :
+      <form onSubmit={submit} className="space-y-3">
+        <label className="block">Email<input type="email" autoComplete="username" required value={email}
+          onChange={(e) => setEmail(e.target.value)} className="block w-full rounded border p-2" /></label>
+        <label className="block">Password<input type="password" autoComplete="current-password" required value={password}
+          onChange={(e) => setPassword(e.target.value)} className="block w-full rounded border p-2" /></label>
+        <button disabled={busy} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
+          {busy ? "Signing in…" : "Sign in"}</button>
+      </form>}
+    {session.error && <button onClick={() => session.signOut()} className="text-sm underline">Sign out and use another account</button>}
+    <Link href="/dashboard" className="block text-sm underline">View the public dashboard</Link>
+  </main>;
 }
 
 export function useStaff() {
@@ -47,27 +120,35 @@ export function usePoll<T>(load: () => Promise<T>, ms: number, deps: unknown[]) 
   const [error, setError] = useState<string | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const latest = useRef(new LatestRequest());
 
   const refresh = useCallback(async () => {
-    try {
-      setData(await loadRef.current());
+    await latest.current.run(() => loadRef.current(), (data) => {
+      setData(data);
       setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
-    }
+    }, (e) => setError(e instanceof Error ? e.message : "Something went wrong"));
+  }, []);
+  const updateData = useCallback((value: SetStateAction<T | null>) => {
+    latest.current.invalidate();
+    setData(value);
   }, []);
 
   useEffect(() => {
     setData(null);
+    setError(null);
     refresh();
-    const t = setInterval(() => {
+    const requests = latest.current;
+    const t = ms > 0 ? setInterval(() => {
       if (document.visibilityState === "visible") refresh();
-    }, ms);
-    return () => clearInterval(t);
+    }, ms) : null;
+    return () => {
+      if (t !== null) clearInterval(t);
+      requests.invalidate();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
-  return { data, error, refresh };
+  return { data, error, refresh, setData: updateData, setError };
 }
 
 // ------------------------------------------------------------------ SLA clock
@@ -147,12 +228,12 @@ function Inbox({ as }: { as: number }) {
 }
 
 export function StaffHeader() {
-  const { persona, setPersona } = useStaff();
+  const { persona, setPersona, demo, authenticated, signOut } = useStaff();
   const path = usePathname();
   const nav = [
-    persona.role !== "bank" && { href: "/officer", label: "My queue" },
-    SUPERVISOR_ROLES.includes(persona.role) && { href: "/officer/escalations", label: "Escalations" },
-    persona.role === "bank" && { href: "/bank", label: "Hold requests" },
+    authenticated && persona.role !== "bank" && { href: "/officer", label: "My queue" },
+    authenticated && SUPERVISOR_ROLES.includes(persona.role) && { href: "/officer/escalations", label: "Escalations" },
+    authenticated && persona.role === "bank" && { href: "/bank", label: "Hold requests" },
     { href: "/dashboard", label: "Public dashboard" },
   ].filter(Boolean) as { href: string; label: string }[];
 
@@ -172,7 +253,8 @@ export function StaffHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          {BASE && <Inbox as={persona.id} />}
+          {BASE && authenticated && <Inbox as={persona.id} />}
+          {demo ? <>
           <label htmlFor="persona" className="sr-only">Signed in as (demo)</label>
           <select id="persona" value={persona.id} onChange={(e) => setPersona(Number(e.target.value))}
             className="max-w-56 rounded-lg border border-navy-600 bg-navy-800 px-2 py-1.5 text-sm">
@@ -180,6 +262,10 @@ export function StaffHeader() {
               <option key={p.id} value={p.id}>{p.name} ({p.role.replace("_", " ")})</option>
             ))}
           </select>
+          </> : authenticated ? <>
+            <span className="text-sm">{persona.name}</span>
+            <button onClick={() => signOut?.()} className="rounded border px-2 py-1 text-sm">Sign out</button>
+          </> : <Link href="/officer" className="text-sm underline">Staff sign-in</Link>}
         </div>
       </div>
       <p className="mx-auto max-w-7xl px-4 pb-2 text-xs text-navy-200">{persona.title}</p>

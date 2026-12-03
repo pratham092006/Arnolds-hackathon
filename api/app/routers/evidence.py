@@ -19,6 +19,7 @@ from app.ocr import MAX_BYTES, OCRError, OCRUnavailable, _mime, read_evidence
 from app.rate_limit import evidence_limit
 from app.routers.officer import _readable_case
 from app.schemas import ExtractResponse
+from app.validation import PathId
 
 router = APIRouter(tags=["evidence"])
 EXTENSIONS = {
@@ -102,7 +103,7 @@ async def upload_evidence(
 
 
 @router.get("/officer/cases/{complaint_id}/evidence", response_model=list[EvidenceOut])
-def manifest(complaint_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def manifest(complaint_id: PathId, db: Session = Depends(get_db), user: User = Depends(current_user)):
     _readable_case(db, complaint_id, user)
     return [
         present(ev)
@@ -111,7 +112,7 @@ def manifest(complaint_id: int, db: Session = Depends(get_db), user: User = Depe
 
 
 @router.get("/evidence/{evidence_id}/file")
-def download(evidence_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def download(evidence_id: PathId, db: Session = Depends(get_db), user: User = Depends(current_user)):
     ev = db.get(Evidence, evidence_id)
     if ev is None:
         raise HTTPException(404, "Evidence not found")

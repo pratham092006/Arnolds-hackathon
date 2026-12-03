@@ -2,6 +2,8 @@
 // Talks to the FastAPI back end directly; types mirror api/app/schemas.py (see api/openapi.json).
 // Dev auth: X-Demo-User = the selected persona's users.id (seed ids below).
 
+import { staffHeaders } from "./session";
+
 export const BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 
 export type Role = "io" | "sho" | "sp" | "state_nodal" | "i4c_admin" | "bank";
@@ -178,7 +180,7 @@ export async function http<T>(path: string, as: number | null, init?: RequestIni
     ...init,
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(as != null ? { "X-Demo-User": String(as) } : {}),
+      ...await staffHeaders(as),
       ...init?.headers,
     },
   });
@@ -224,7 +226,7 @@ export const api = {
 /** Evidence files need the auth header, so fetch them and open as a blob URL. */
 export async function openEvidence(as: number, id: number): Promise<void> {
   if (!BASE) return;
-  const res = await fetch(`${BASE}/evidence/${id}/file`, { headers: { "X-Demo-User": String(as) } });
+  const res = await fetch(`${BASE}/evidence/${id}/file`, { headers: await staffHeaders(as) });
   if (!res.ok) throw new ApiError(res.status, res.status === 409 ? "Integrity check failed: file changed" : "Could not open file");
   const url = URL.createObjectURL(await res.blob());
   window.open(url, "_blank", "noopener");

@@ -24,6 +24,7 @@ from app.enums import CLOCK_RESET_ACTIONS, ActionCode, EntityType, Role
 from app.models import Complaint, District, State, Station, Suspect, SuspectReport, User
 from app.rate_limit import checker_limit
 from app.routers.complaints import _own_complaint
+from app.validation import PathId
 
 router = APIRouter(tags=["suspect-reports-feedback-transparency"])
 
@@ -85,7 +86,7 @@ class FeedbackInput(BaseModel):
 
 @router.post("/complaints/{complaint_id}/feedback")
 def feedback(
-    complaint_id: int,
+    complaint_id: PathId,
     body: FeedbackInput,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(Role.CITIZEN)),

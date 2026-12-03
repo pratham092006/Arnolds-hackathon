@@ -6,6 +6,7 @@ from app.auth import current_user
 from app.db import get_db
 from app.models import Notification, User
 from app.schemas import NotificationOut, UserOut
+from app.validation import PathId
 from app.views import user_out
 
 router = APIRouter(tags=["me"])
@@ -26,7 +27,7 @@ def inbox(db: Session = Depends(get_db), user: User = Depends(current_user)):
 
 
 @router.post("/notifications/{notification_id}/read", status_code=204)
-def mark_read(notification_id: int, db: Session = Depends(get_db),
+def mark_read(notification_id: PathId, db: Session = Depends(get_db),
               user: User = Depends(current_user)):
     n = db.get(Notification, notification_id)
     if n is None or n.user_id != user.id:
