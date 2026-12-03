@@ -21,6 +21,8 @@ from app.seed import seed_demo
 )
 def test_postgres_append_only_and_rls():
     engine = create_engine(os.environ["CODEX_TEST_POSTGRES_URL"])
+    # Disposable database only: start from empty tables even if other tests ran there first.
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(text("CREATE SCHEMA IF NOT EXISTS auth"))

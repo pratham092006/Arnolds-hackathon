@@ -32,7 +32,19 @@ uv run pytest -q                          # tests (must pass)
 uv run ruff check app tests               # lint (must pass)
 uv run uvicorn app.main:app --reload      # dev server on :8000, docs at /docs
 uv run python -m scripts.export_openapi   # regenerate api/openapi.json after contract changes
+uv run python -m scripts.smoke [URL]      # walk the 5-minute demo against a running, seeded API
+TEST_DATABASE_URL=postgresql+psycopg://... uv run pytest -q   # suite on a THROWAWAY Postgres
 ```
+
+Whole stack (Postgres + API + web, seeded on start), from the repo root:
+
+```
+docker compose up --build                 # web :3000, API :8000/docs
+API_PORT=8800 WEB_PORT=3300 docker compose up --build   # if those ports are taken
+docker compose down -v                    # stop and wipe the demo database
+```
+
+Secrets hook, once per clone: `git config core.hooksPath scripts/git-hooks` (needs gitleaks).
 
 ## Rules
 
