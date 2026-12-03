@@ -1,0 +1,51 @@
+# Whole stack on one laptop: the PRD's "Wi-Fi fails" fallback.
+#   docker compose up --build        -> web http://localhost:3000, API http://localhost:8000/docs
+#   Ports in use? API_PORT=8800 WEB_PORT=3300 docker compose up --build
+# The API seeds demo data on start (idempotent). Put ANTHROPIC_API_KEY in api/.env to use Claude;
+# without it the rule-based fallbacks and api/ai_cache.json answer.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cyber_suraksha
+      POSTGRES_USER: cyber
+      POSTGRES_PASSWORD: local-only-password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyber -d cyber_suraksha"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: ./api
+    env_file:
+      - path: ./api/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://cyber:local-only-password@db:5432/cyber_suraksha
+      SUPABASE_JWT_SECRET: ""
+      RATE_LIMIT_ENABLED: "false"
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-3000}
+    command: ["sh", "-c", "python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-8000}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  uploads:
