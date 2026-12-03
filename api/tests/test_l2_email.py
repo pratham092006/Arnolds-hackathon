@@ -59,3 +59,15 @@ def test_no_email_without_smtp_settings(db, world, monkeypatch):
         cases.escalate(db, c, T0, reason=reason, breach=True)
         db.commit()
     assert c.level == 2 and sent == []
+
+
+def test_owner_supervisor_can_reassign_own_l2_case(db, world):
+    """Regression: SP owns the escalated case and reassigns it (owner == supervisor)."""
+    c = file_complaint(db, world)
+    for reason in ("first", "second"):
+        cases.escalate(db, c, T0, reason=reason, breach=True)
+        db.commit()
+    assert c.owner_id == world["sp"].id
+    cases.assign_io(db, c, world["sp"], world["io2"], "Take this up today", T0)
+    db.commit()
+    assert c.level == 0 and c.owner_id == world["io2"].id

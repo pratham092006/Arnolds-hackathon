@@ -89,6 +89,9 @@ def _add_contributor(db: Session, c: Complaint, user_id: int | None) -> None:
     )
     if not exists:
         db.add(ComplaintContributor(complaint_id=c.id, user_id=user_id))
+        # Sessions don't autoflush: flush so a second call in the same transaction (e.g. the
+        # owner is also the supervisor reassigning) sees this row instead of violating UNIQUE.
+        db.flush()
 
 
 def is_contributor(db: Session, c: Complaint, user_id: int) -> bool:
