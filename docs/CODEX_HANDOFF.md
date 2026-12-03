@@ -55,3 +55,10 @@ PostgreSQL hardening has not been applied to a hosted project.
 
 The shared checkout prevented safe per-ticket branch switching while other tools
 were writing. Human review and feature-branch commits/PRs are required before merge.
+
+## Final verification
+
+71 tests passed in the shared backend, including the optional PostgreSQL integration
+and real Tesseract receipt test. `ruff check app tests scripts/upgrade_schema.py`
+and `git diff --check` passed. OpenAPI was regenerated after the final route changes.
+The PostgreSQL test container was disposable; no hosted data was modified.
