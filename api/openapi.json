@@ -6,6 +6,66 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/auth/citizen": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Citizen Login",
+        "description": "Find or create the citizen account for this phone.\n\nWith SUPABASE_JWT_SECRET set, the identity and phone come from the verified OTP token and\nthe body only supplies the display name. In dev mode the phone in the body is trusted;\nthe returned id goes in the X-Demo-User header.",
+        "operationId": "citizen_login_auth_citizen_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CitizenLogin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -1128,6 +1188,92 @@
         }
       }
     },
+    "/officer/officers": {
+      "get": {
+        "tags": [
+          "officer"
+        ],
+        "summary": "Officers In Area",
+        "description": "Investigating officers a supervisor may assign (rule 7), least loaded first.",
+        "operationId": "officers_in_area_officer_officers_get",
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfficerOut"
+                  },
+                  "title": "Response Officers In Area Officer Officers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/checker/check": {
       "post": {
         "tags": [
@@ -2184,6 +2330,39 @@
         ],
         "title": "AssignRequest"
       },
+      "BankHoldSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "victim_bank": {
+            "type": "string",
+            "title": "Victim Bank"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "victim_bank",
+          "amount"
+        ],
+        "title": "BankHoldSummary"
+      },
       "Body_upload_evidence_evidence_post": {
         "properties": {
           "file": {
@@ -2366,6 +2545,33 @@
           "identifiers"
         ],
         "title": "CheckResponse"
+      },
+      "CitizenLogin": {
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+?[0-9]{10,15}$",
+            "title": "Phone"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "preferred_language": {
+            "type": "string",
+            "maxLength": 8,
+            "title": "Preferred Language",
+            "default": "en"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone",
+          "name"
+        ],
+        "title": "CitizenLogin"
       },
       "ClassifyRequest": {
         "properties": {
@@ -2595,14 +2801,12 @@
           "bank_hold": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/BankHoldSummary"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Bank Hold"
+            ]
           },
           "id": {
             "type": "integer",
@@ -3412,14 +3616,12 @@
           "bank_hold": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/BankHoldSummary"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Bank Hold"
+            ]
           },
           "id": {
             "type": "integer",
@@ -3616,6 +3818,89 @@
           "contributors"
         ],
         "title": "OfficerCaseOut"
+      },
+      "OfficerOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Masked"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "district_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District Id"
+          },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id"
+          },
+          "station_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Name"
+          },
+          "open_cases": {
+            "type": "integer",
+            "title": "Open Cases"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "name",
+          "station_name",
+          "open_cases"
+        ],
+        "title": "OfficerOut"
       },
       "QueueItem": {
         "properties": {

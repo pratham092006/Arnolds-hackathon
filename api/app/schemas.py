@@ -25,6 +25,17 @@ class UserOut(BaseModel):
     state_id: int | None = None
 
 
+class CitizenLogin(BaseModel):
+    phone: str = Field(pattern=r"^\+?[0-9]{10,15}$")
+    name: str = Field(min_length=2, max_length=120)
+    preferred_language: str = Field("en", max_length=8)
+
+
+class OfficerOut(UserOut):
+    station_name: str | None
+    open_cases: int
+
+
 class NotificationOut(BaseModel):
     id: int
     complaint_id: int | None
@@ -127,8 +138,16 @@ class SlaOut(BaseModel):
     golden_hour: bool
 
 
+class BankHoldSummary(BaseModel):
+    id: int
+    status: str  # sent, received, on_hold, rejected
+    victim_bank: str
+    amount: float
+    simulated: bool = True
+
+
 class ComplaintOut(BaseModel):
-    bank_hold: dict | None = None
+    bank_hold: BankHoldSummary | None = None
     id: int
     ack_no: str
     status: Status
