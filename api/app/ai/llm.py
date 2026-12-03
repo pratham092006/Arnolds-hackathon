@@ -1,0 +1,86 @@
+"""Thin Claude wrapper: JSON-schema structured output plus a disk cache.
+
+The cache (ai_cache.json) is the PRD's "LLM down during the demo" fallback: run the demo
+inputs once before judging and the answers replay even with no network.
+"""
+
+import hashlib
+import json
+import logging
+import threading
+from pathlib import Path
+from typing import Any
+
+from app.config import settings
+
+log = logging.getLogger("llm")
+
+_CACHE_PATH = Path(__file__).resolve().parents[2] / "ai_cache.json"
+_lock = threading.Lock()
+_client = None
+
+
+class LLMUnavailable(RuntimeError):
+    pass
+
+
+def _get_client():
+    global _client
+    if _client is None:
+        if not settings.anthropic_api_key:
+            raise LLMUnavailable("ANTHROPIC_API_KEY not set")
+        import anthropic
+
+        _client = anthropic.Anthropic(
+            api_key=settings.anthropic_api_key, timeout=settings.ai_timeout_seconds, max_retries=1
+        )
+    return _client
+
+
+def _load_cache() -> dict[str, Any]:
+    try:
+        return json.loads(_CACHE_PATH.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def _save_cache(key: str, value: Any) -> None:
+    with _lock:
+        cache = _load_cache()
+        cache[key] = value
+        _CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False, indent=1))
+
+
+def structured(task: str, system: str, user_text: str, schema: dict, max_tokens: int = 2048):
+    """Return a dict matching `schema`, from cache or from Claude. Raises LLMUnavailable."""
+    key = hashlib.sha256(f"{task}\n{system}\n{user_text}".encode()).hexdigest()
+    cached = _load_cache().get(key)
+    if cached is not None:
+        return cached
+
+    client = _get_client()
+    import anthropic
+
+    try:
+        response = client.messages.create(
+            model=settings.anthropic_model,
+            max_tokens=max_tokens,
+            system=system,
+            messages=[{"role": "user", "content": user_text}],
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+        )
+    except anthropic.RateLimitError as e:
+        raise LLMUnavailable(f"rate limited: {e}") from e
+    except anthropic.APIStatusError as e:
+        raise LLMUnavailable(f"API error {e.status_code}") from e
+    except anthropic.APIConnectionError as e:
+        raise LLMUnavailable(f"connection error: {e}") from e
+
+    if response.stop_reason in ("refusal", "max_tokens"):
+        raise LLMUnavailable(f"stop_reason={response.stop_reason}")
+    text = next((b.text for b in response.content if b.type == "text"), None)
+    if text is None:
+        raise LLMUnavailable("no text block in response")
+    data = json.loads(text)
+    _save_cache(key, data)
+    return data

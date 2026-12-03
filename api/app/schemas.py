@@ -1,0 +1,244 @@
+"""API contract. The front ends generate their TypeScript client from /openapi.json, so any
+change here is a contract change: tell the front-end owners."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+from app.enums import ActionCode, EntityType, Role, Status, Verdict
+
+# ---------------------------------------------------------------- shared
+
+
+class EntityIO(BaseModel):
+    type: EntityType
+    value: str
+
+
+class UserOut(BaseModel):
+    id: int
+    role: Role
+    name: str
+    phone_masked: str | None = None
+    station_id: int | None = None
+    district_id: int | None = None
+    state_id: int | None = None
+
+
+class NotificationOut(BaseModel):
+    id: int
+    complaint_id: int | None
+    channel: str
+    message: str
+    read: bool
+    created_at: datetime
+
+
+# ---------------------------------------------------------------- AI (A2, A3)
+
+
+class ClassifyRequest(BaseModel):
+    text: str = Field(min_length=10, max_length=8000)
+
+
+class ClassifyResponse(BaseModel):
+    category: str
+    subcategory: str
+    category_label: str
+    subcategory_label: str
+    confidence: float
+    summary_en: str
+    amount_lost: float | None
+    transaction_time: str | None
+    detected_language: str
+    missing_info: list[str]
+    source: str  # "llm" or "rules"
+
+
+class ExtractRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=20000, description="OCR text or pasted message")
+
+
+class ExtractedFields(BaseModel):
+    amount: float | None = None
+    utr: str | None = None
+    payer_vpa: str | None = None
+    payee_vpa: str | None = None
+    payee_name: str | None = None
+    timestamp: str | None = None
+    bank: str | None = None
+    suspect_phone_numbers: list[str] = []
+    suspect_urls: list[str] = []
+
+
+class ExtractResponse(BaseModel):
+    fields: ExtractedFields | None
+    entities: list[EntityIO]
+    amounts: list[float]
+    source: str
+
+
+# ---------------------------------------------------------------- complaints (citizen)
+
+
+class ComplaintCreate(BaseModel):
+    narrative: str = Field(min_length=10, max_length=8000)
+    language: str = "en"
+    # If the citizen accepted or overrode the AI suggestion, send it; otherwise the API classifies.
+    category: str | None = None
+    subcategory: str | None = None
+    ai_confidence: float | None = None
+    category_overridden: bool = False
+    amount_lost: float = Field(default=0, ge=0)
+    transaction_at: datetime | None = Field(None, description="UTC, naive or with offset")
+    station_id: int | None = None
+    entities: list[EntityIO] = []
+    evidence_ids: list[int] = []
+
+
+class TimelineStep(BaseModel):
+    status: Status
+    label: str
+    done: bool
+    current: bool
+    at: datetime | None
+
+
+class CaseEventOut(BaseModel):
+    id: int
+    action_code: str
+    note: str | None
+    actor_role: str | None  # None = system
+    from_status: str | None
+    to_status: str | None
+    from_level: int | None
+    to_level: int | None
+    created_at: datetime
+
+
+class SlaOut(BaseModel):
+    due_at: datetime | None
+    seconds_left: float | None
+    paused: bool
+    breached: bool
+    phase: str  # "ack" or "action"
+    golden_hour: bool
+
+
+class ComplaintOut(BaseModel):
+    id: int
+    ack_no: str
+    status: Status
+    category: str
+    subcategory: str
+    category_label: str
+    subcategory_label: str
+    ai_confidence: float
+    ai_summary: str | None
+    amount_lost: float
+    golden_hour: bool
+    transaction_at: datetime | None
+    level: int
+    level_label: str
+    owner_label: str
+    sla: SlaOut
+    timeline: list[TimelineStep]
+    escalation_history: list[CaseEventOut]
+    events: list[CaseEventOut]
+    entities: list[EntityIO]
+    can_request_escalation: bool
+    created_at: datetime
+
+
+class InfoReply(BaseModel):
+    note: str = Field(min_length=3, max_length=4000)
+
+
+class EscalationRequest(BaseModel):
+    reason: str = Field(min_length=5, max_length=1000)
+
+
+# ---------------------------------------------------------------- officer side (E1-E3)
+
+
+class QueueItem(BaseModel):
+    id: int
+    ack_no: str
+    status: Status
+    subcategory_label: str
+    amount_lost: float
+    golden_hour: bool
+    level: int
+    sla: SlaOut
+    citizen_phone_masked: str | None
+    created_at: datetime
+
+
+class OfficerCaseOut(ComplaintOut):
+    narrative: str
+    citizen_name: str
+    citizen_phone_masked: str | None
+    owner_id: int | None
+    owner_name: str | None
+    contributors: list[UserOut]
+
+
+class OfficerActionRequest(BaseModel):
+    action_code: ActionCode
+    note: str = Field(min_length=3, max_length=4000)
+
+
+class AssignRequest(BaseModel):
+    io_id: int
+    note: str = Field(min_length=3, max_length=1000)
+
+
+class EscalationQueueItem(BaseModel):
+    id: int
+    ack_no: str
+    subcategory_label: str
+    golden_hour: bool
+    level: int
+    level_label: str
+    owner_name: str | None
+    breached_by: list[str]  # officers who let the SLA lapse
+    escalated_at: datetime | None
+    open_for_hours: float
+    sla: SlaOut
+
+
+# ---------------------------------------------------------------- scam checker (C1, C2)
+
+
+class CheckRequest(BaseModel):
+    text: str = Field(min_length=3, max_length=8000)
+
+
+class IdentifierVerdict(BaseModel):
+    type: EntityType
+    value: str
+    verdict: Verdict
+    report_count: int
+    complaint_count: int
+    reasons: list[str]
+
+
+class CheckResponse(BaseModel):
+    verdict: Verdict
+    reasons: list[str]
+    identifiers: list[IdentifierVerdict]
+
+
+# ---------------------------------------------------------------- admin / demo
+
+
+class DemoMode(BaseModel):
+    enabled: bool
+    seconds_per_hour: float = Field(default=1.0, gt=0, le=3600)
+
+
+class ScanOut(BaseModel):
+    escalated: list[int]
+    warned: list[int]
+    reminded: list[int]
+    auto_closed: list[int]
