@@ -41,13 +41,29 @@ async function http<T>(path: string, init?: RequestInit & { as?: string }): Prom
   return (res.status === 204 ? undefined : res.json()) as Promise<T>;
 }
 
+/**
+ * An abort signal that fires after `ms` or when `outer` aborts. Hand-rolled because
+ * AbortSignal.any / AbortSignal.timeout are missing in older Android WebViews and Safari < 17.4.
+ */
+function deadline(ms: number, outer?: AbortSignal): AbortSignal {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException("The request timed out.", "TimeoutError")), ms);
+  const stop = () => clearTimeout(timer);
+  controller.signal.addEventListener("abort", stop, { once: true });
+  if (outer) {
+    if (outer.aborted) controller.abort(outer.reason);
+    else outer.addEventListener("abort", () => controller.abort(outer.reason), { once: true });
+  }
+  return controller.signal;
+}
+
 export async function transcribeMarathi(audio: Blob, signal?: AbortSignal): Promise<string> {
   const form = new FormData();
   form.append("file", audio, "recording.wav");
   const result = await http<{ text: string }>("/ai/transcribe/mr", {
     method: "POST",
     body: form,
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(45_000)]) : AbortSignal.timeout(45_000),
+    signal: deadline(45_000, signal),
   });
   return result.text;
 }
@@ -535,7 +551,7 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
     identifiers: { type: EntityType; value: string; verdict: "safe" | "suspicious" | "reported_scam"; report_count: number; reasons: string[] }[];
     ai?: AiCheck | null;
   }>("/checker/check", {
-    method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER, signal: AbortSignal.timeout(25_000),
+    method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER, signal: deadline(25_000),
   });
   const v = (x: string): Verdict => (x === "reported_scam" ? "reported" : (x as Verdict));
   // Per-identifier reasons come back prefixed with "<value>: "; the rest are message-level signals.
