@@ -113,6 +113,9 @@ The tracker opens. **Start talking immediately: the clock is already running.**
 5. **Operator:** sign out (top right), sign in as **SP Nashik**, then show the judges the console:
    - **Escalations:** the case is listed, and the officers who missed their deadlines are shown in red.
    - Open the case. It shows the citizen's account, evidence with SHA-256 and the full history.
+   - Point at **Missed-deadline reports**: one per escalation, naming the officer, when they got the case, the deadline, how late it went, that they never acknowledged and which warnings they ignored. Click **Show full report**.
+     **Say:** "Every miss files a permanent report against the officer. It can't be edited or deleted, and it goes straight to their senior."
+   - Open **Accountability**: officers ranked by missed deadlines, Golden Hour misses first.
    - Choose **Acknowledge**, write a note, **Submit action**.
 
    Backup: `bash docs/demo/officer.sh ack`.

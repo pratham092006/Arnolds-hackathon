@@ -196,6 +196,36 @@ class QueueItem(BaseModel):
     created_at: datetime
 
 
+class EscalationReportOut(BaseModel):
+    """Missed-deadline report filed on every escalation (rule 8)."""
+
+    id: int
+    complaint_id: int
+    ack_no: str
+    kind: str  # "sla_breach" or "citizen_request"
+    from_level: int
+    to_level: int
+    failed_officer_id: int | None
+    failed_officer_name: str | None
+    failed_officer_role: str | None
+    failed_officer_station: str | None
+    sent_to_id: int | None
+    sent_to_name: str | None
+    assigned_at: datetime | None
+    sla_due_at: datetime | None
+    overdue_minutes: float | None  # SLA minutes (demo-mode aware)
+    acknowledged: bool
+    actions_taken: int
+    times_opened: int
+    warnings_ignored: list[int]
+    prior_misses: int
+    reason: str
+    golden_hour: bool
+    amount_lost: float
+    report_text: str
+    created_at: datetime
+
+
 class OfficerCaseOut(ComplaintOut):
     narrative: str
     citizen_name: str
@@ -203,6 +233,24 @@ class OfficerCaseOut(ComplaintOut):
     owner_id: int | None
     owner_name: str | None
     contributors: list[UserOut]
+    escalation_reports: list[EscalationReportOut]
+
+
+class OfficerAccountability(BaseModel):
+    officer_id: int
+    name: str
+    role: str
+    station: str | None
+    missed_deadlines: int  # automatic escalations charged to this officer
+    citizen_escalations: int  # citizen-requested escalations while they owned the case
+    golden_hour_misses: int
+    worst_overdue_minutes: float | None
+    last_miss_at: datetime | None
+
+
+class AccountabilityOut(BaseModel):
+    officers: list[OfficerAccountability]  # most missed deadlines first
+    reports: list[EscalationReportOut]  # newest first, up to 50
 
 
 class OfficerActionRequest(BaseModel):

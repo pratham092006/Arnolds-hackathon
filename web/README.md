@@ -59,7 +59,7 @@ The IDs depend on seed order; check with `select id, name from users`. `src/citi
 
 ## Officer console
 
-`/officer` (queue, E1), `/officer/cases/{id}` (case view and actions, E2), `/officer/escalations` (supervisors, E3) and `/bank` (simulated fraud desk, B2). It needs the API. Sign in by picking a seeded persona; the persona's user ID goes in `X-Demo-User`.
+`/officer` (queue, E1), `/officer/cases/{id}` (case view and actions, E2), `/officer/escalations` (supervisors, E3), `/officer/accountability` (missed-deadline reports per officer, supervisors) and `/bank` (simulated fraud desk, B2). It needs the API. Sign in by picking a seeded persona; the persona's user ID goes in `X-Demo-User`.
 
 ## Demo mode
 

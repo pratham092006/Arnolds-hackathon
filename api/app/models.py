@@ -161,10 +161,43 @@ class CaseEvent(Base):
     complaint: Mapped[Complaint] = relationship(back_populates="events")
 
 
+class EscalationReport(Base):
+    """Missed-deadline report: who let the case slip, by how much, and who it went to.
+
+    Written once per escalation by app.domain.accountability; append-only like case_events.
+    Officer names, roles and stations are copied into `facts` so the record stays true even if
+    an officer later moves station.
+    """
+
+    __tablename__ = "escalation_reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    complaint_id: Mapped[int] = mapped_column(ForeignKey("complaints.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(24))  # "sla_breach" or "citizen_request"
+    from_level: Mapped[int] = mapped_column(Integer)
+    to_level: Mapped[int] = mapped_column(Integer)
+    # The owner who had the case when it slipped (None = nobody was assigned).
+    failed_officer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    sent_to_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sla_due_at: Mapped[datetime | None] = mapped_column(DateTime)
+    overdue_minutes: Mapped[float | None] = mapped_column(Float)  # policy minutes, demo-aware
+    acknowledged: Mapped[bool] = mapped_column(Boolean, default=False)
+    actions_taken: Mapped[int] = mapped_column(Integer, default=0)
+    times_opened: Mapped[int] = mapped_column(Integer, default=0)
+    warnings_ignored: Mapped[list] = mapped_column(JSON, default=list)  # e.g. [50, 80]
+    prior_misses: Mapped[int] = mapped_column(Integer, default=0)
+    reason: Mapped[str] = mapped_column(Text)
+    facts: Mapped[dict] = mapped_column(JSON, default=dict)
+    report_text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
 @event.listens_for(CaseEvent, "before_update")
 @event.listens_for(CaseEvent, "before_delete")
+@event.listens_for(EscalationReport, "before_update")
+@event.listens_for(EscalationReport, "before_delete")
 def _case_events_are_append_only(mapper, connection, target):
-    raise PermissionError("case_events is append-only")
+    raise PermissionError(f"{target.__tablename__} is append-only")
 
 
 class Suspect(Base):

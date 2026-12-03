@@ -1188,6 +1188,72 @@
         }
       }
     },
+    "/supervisor/accountability": {
+      "get": {
+        "tags": [
+          "officer"
+        ],
+        "summary": "Accountability",
+        "description": "Rule 8: missed deadlines per officer, from the reports filed on each escalation.\n\nScoped to cases in the supervisor's area (station, district, state; I4C sees all).",
+        "operationId": "accountability_supervisor_accountability_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountabilityOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/officer/officers": {
       "get": {
         "tags": [
@@ -2280,6 +2346,30 @@
   },
   "components": {
     "schemas": {
+      "AccountabilityOut": {
+        "properties": {
+          "officers": {
+            "items": {
+              "$ref": "#/components/schemas/OfficerAccountability"
+            },
+            "type": "array",
+            "title": "Officers"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/EscalationReportOut"
+            },
+            "type": "array",
+            "title": "Reports"
+          }
+        },
+        "type": "object",
+        "required": [
+          "officers",
+          "reports"
+        ],
+        "title": "AccountabilityOut"
+      },
       "ActionCode": {
         "type": "string",
         "enum": [
@@ -3079,6 +3169,209 @@
         ],
         "title": "EscalationQueueItem"
       },
+      "EscalationReportOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "complaint_id": {
+            "type": "integer",
+            "title": "Complaint Id"
+          },
+          "ack_no": {
+            "type": "string",
+            "title": "Ack No"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "from_level": {
+            "type": "integer",
+            "title": "From Level"
+          },
+          "to_level": {
+            "type": "integer",
+            "title": "To Level"
+          },
+          "failed_officer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Officer Id"
+          },
+          "failed_officer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Officer Name"
+          },
+          "failed_officer_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Officer Role"
+          },
+          "failed_officer_station": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Officer Station"
+          },
+          "sent_to_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent To Id"
+          },
+          "sent_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent To Name"
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "sla_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Due At"
+          },
+          "overdue_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overdue Minutes"
+          },
+          "acknowledged": {
+            "type": "boolean",
+            "title": "Acknowledged"
+          },
+          "actions_taken": {
+            "type": "integer",
+            "title": "Actions Taken"
+          },
+          "times_opened": {
+            "type": "integer",
+            "title": "Times Opened"
+          },
+          "warnings_ignored": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Warnings Ignored"
+          },
+          "prior_misses": {
+            "type": "integer",
+            "title": "Prior Misses"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "golden_hour": {
+            "type": "boolean",
+            "title": "Golden Hour"
+          },
+          "amount_lost": {
+            "type": "number",
+            "title": "Amount Lost"
+          },
+          "report_text": {
+            "type": "string",
+            "title": "Report Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "complaint_id",
+          "ack_no",
+          "kind",
+          "from_level",
+          "to_level",
+          "failed_officer_id",
+          "failed_officer_name",
+          "failed_officer_role",
+          "failed_officer_station",
+          "sent_to_id",
+          "sent_to_name",
+          "assigned_at",
+          "sla_due_at",
+          "overdue_minutes",
+          "acknowledged",
+          "actions_taken",
+          "times_opened",
+          "warnings_ignored",
+          "prior_misses",
+          "reason",
+          "golden_hour",
+          "amount_lost",
+          "report_text",
+          "created_at"
+        ],
+        "title": "EscalationReportOut",
+        "description": "Missed-deadline report filed on every escalation (rule 8)."
+      },
       "EscalationRequest": {
         "properties": {
           "reason": {
@@ -3592,6 +3885,81 @@
         ],
         "title": "NotificationOut"
       },
+      "OfficerAccountability": {
+        "properties": {
+          "officer_id": {
+            "type": "integer",
+            "title": "Officer Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station"
+          },
+          "missed_deadlines": {
+            "type": "integer",
+            "title": "Missed Deadlines"
+          },
+          "citizen_escalations": {
+            "type": "integer",
+            "title": "Citizen Escalations"
+          },
+          "golden_hour_misses": {
+            "type": "integer",
+            "title": "Golden Hour Misses"
+          },
+          "worst_overdue_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Overdue Minutes"
+          },
+          "last_miss_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Miss At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "officer_id",
+          "name",
+          "role",
+          "station",
+          "missed_deadlines",
+          "citizen_escalations",
+          "golden_hour_misses",
+          "worst_overdue_minutes",
+          "last_miss_at"
+        ],
+        "title": "OfficerAccountability"
+      },
       "OfficerActionRequest": {
         "properties": {
           "action_code": {
@@ -3784,6 +4152,13 @@
             },
             "type": "array",
             "title": "Contributors"
+          },
+          "escalation_reports": {
+            "items": {
+              "$ref": "#/components/schemas/EscalationReportOut"
+            },
+            "type": "array",
+            "title": "Escalation Reports"
           }
         },
         "type": "object",
@@ -3815,7 +4190,8 @@
           "citizen_phone_masked",
           "owner_id",
           "owner_name",
-          "contributors"
+          "contributors",
+          "escalation_reports"
         ],
         "title": "OfficerCaseOut"
       },
