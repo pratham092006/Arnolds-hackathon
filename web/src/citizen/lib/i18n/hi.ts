@@ -249,6 +249,13 @@ export const hi: Dict = {
   not_now: "अभी नहीं",
   update_ready: "नया संस्करण तैयार है।",
   reload: "रीलोड करें",
+  fb_title: "आपकी शिकायत बंद हो गई है। हमारा काम कैसा रहा?",
+  fb_stars: "5 में से {n}",
+  fb_comment: "कुछ बताना चाहते हैं? (वैकल्पिक)",
+  fb_send: "फ़ीडबैक भेजें",
+  fb_thanks: "धन्यवाद। आपकी रेटिंग से हमें सुधार करने में मदद मिलती है।",
+  fb_review: "एक वरिष्ठ अधिकारी से आपके मामले की समीक्षा करने को कहा गया है।",
+  hold_rejected: "बैंक पैसा रोक नहीं सका",
 };
 
 /** Fixed content keyed by the English source text. */
