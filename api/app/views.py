@@ -182,12 +182,15 @@ def report_out(r: EscalationReport) -> EscalationReportOut:
     )
 
 
-def queue_item(db: Session, c: Complaint, now: datetime) -> QueueItem:
+def queue_item(db: Session, c: Complaint, now: datetime, viewer: User | None = None) -> QueueItem:
     citizen = db.get(User, c.citizen_id)
+    owner = db.get(User, c.owner_id) if c.owner_id else None
     return QueueItem(
         id=c.id, ack_no=c.ack_no, status=c.status,
         subcategory_label=LABELS.get(c.subcategory, c.subcategory), amount_lost=c.amount_lost,
         golden_hour=c.golden_hour, level=c.level, sla=sla_out(c, now),
         citizen_phone_masked=mask_phone(citizen.phone if citizen else None),
         created_at=c.created_at,
+        owner_id=c.owner_id, owner_name=owner.name if owner else None,
+        mine=viewer is not None and c.owner_id == viewer.id,
     )

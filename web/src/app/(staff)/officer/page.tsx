@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, FastForward, Gauge, Play } from "lucide-react";
-import { api, BASE, inr, STATUS_LABEL, ago, type DemoMode, type QueueItem } from "@/officer/lib/api";
+import { api, BASE, inr, STATUS_LABEL, ago, type DemoMode, type QueueItem, type QueueScope } from "@/officer/lib/api";
 import { ErrorNote, GoldenTag, LevelTag, SlaClock, usePoll, useStaff } from "@/officer/components/Staff";
 
-/** E1: the officer's queue, Golden Hour first, then by SLA time left (sorted by the API). */
+/**
+ * E1: open cases in the officer's area (or only their own), own cases first, then Golden Hour,
+ * then by SLA time left (sorted by the API). Anyone in the area can read a case; only the owner
+ * and their seniors can act on it.
+ */
 export default function QueuePage() {
   const { persona } = useStaff();
-  const { data, error } = usePoll<QueueItem[]>(() => api.queue(persona.id), 3000, [persona.id]);
+  const [scope, setScope] = useState<QueueScope>("area");
+  const { data, error } = usePoll<QueueItem[]>(() => api.queue(persona.id, scope), 3000, [persona.id, scope]);
 
   if (persona.role === "bank") {
     return (
@@ -28,8 +33,20 @@ export default function QueuePage() {
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">My queue</h1>
-          <p className="text-sm text-slate-600">Cases you own now. Golden Hour cases are pinned on top; the rest are sorted by deadline.</p>
+          <h1 className="text-2xl font-bold text-navy-900">{scope === "area" ? "Cases in my area" : "My queue"}</h1>
+          <p className="text-sm text-slate-600">
+            {scope === "area"
+              ? "Every open case in your jurisdiction. Yours come first; you can read the others, and act on them only if you are senior to the case."
+              : "Cases you own now. Golden Hour cases are pinned on top; the rest are sorted by deadline."}
+          </p>
+          <div role="group" aria-label="Which cases" className="mt-2 inline-flex overflow-hidden rounded-lg border border-slate-300 text-sm">
+            {(["area", "mine"] as const).map((s) => (
+              <button key={s} type="button" onClick={() => setScope(s)} aria-pressed={scope === s}
+                className={`px-3 py-1.5 ${scope === s ? "bg-navy-800 text-white" : "bg-white text-navy-800 hover:bg-slate-50"}`}>
+                {s === "area" ? "All in my area" : "Mine only"}
+              </button>
+            ))}
+          </div>
         </div>
         {data && (
           <div className="flex gap-2 text-sm">
@@ -46,13 +63,14 @@ export default function QueuePage() {
 
       {!!data?.length && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-[820px] text-sm">
             <caption className="sr-only">Open cases</caption>
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-2.5">Case</th>
                 <th className="px-4 py-2.5">Type</th>
                 <th className="px-4 py-2.5 text-right">Amount</th>
+                <th className="px-4 py-2.5">Officer</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Deadline</th>
                 <th className="px-4 py-2.5"><span className="sr-only">Open</span></th>
@@ -71,6 +89,11 @@ export default function QueuePage() {
                     <div className="flex flex-wrap items-center gap-2">{c.golden_hour && <GoldenTag />} {c.subcategory_label}</div>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{c.amount_lost ? inr(c.amount_lost) : "—"}</td>
+                  <td className="px-4 py-3">
+                    {c.mine
+                      ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">Yours</span>
+                      : <span className="text-slate-700">{c.owner_name ?? "Unassigned"}</span>}
+                  </td>
                   <td className="px-4 py-3">{STATUS_LABEL[c.status] ?? c.status}</td>
                   <td className="px-4 py-3"><SlaClock sla={c.sla} /></td>
                   <td className="px-4 py-3 text-right">

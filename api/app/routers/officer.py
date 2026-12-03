@@ -1,5 +1,7 @@
 """Officer and supervisor side: queue (E1), case view (E2), escalation queue (E3)."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
@@ -51,14 +53,20 @@ def _readable_case(db: Session, complaint_id: PathId, officer: User) -> Complain
 
 
 @router.get("/officer/queue", response_model=list[QueueItem])
-def my_queue(db: Session = Depends(get_db), officer: User = Depends(officer_only)):
+def my_queue(scope: Literal["mine", "area"] = "mine", db: Session = Depends(get_db),
+             officer: User = Depends(officer_only)):
+    """E1. `mine`: open cases this officer owns. `area`: every open case in their jurisdiction
+    (station for IO/SHO, district for SP, state for nodal, all for I4C), own cases first.
+    Seeing a case is not acting on it: actions still need cases.can_act."""
     now = utcnow()
+    mine = Complaint.owner_id == officer.id
     rows = db.scalars(
         select(Complaint)
-        .where(Complaint.owner_id == officer.id, Complaint.status != Status.CLOSED)
-        .order_by(*_PRIORITY)
+        .where(mine if scope == "mine" else (mine | jurisdiction_filter(officer)),
+               Complaint.status != Status.CLOSED)
+        .order_by(mine.desc(), *_PRIORITY)
     ).all()
-    return [queue_item(db, c, now) for c in rows]
+    return [queue_item(db, c, now, officer) for c in rows]
 
 
 @router.get("/officer/cases/{complaint_id}", response_model=OfficerCaseOut)

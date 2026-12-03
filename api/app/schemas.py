@@ -204,6 +204,9 @@ class QueueItem(BaseModel):
     sla: SlaOut
     citizen_phone_masked: str | None
     created_at: datetime
+    owner_id: int | None = None
+    owner_name: str | None = None
+    mine: bool = False  # the requesting officer owns this case
 
 
 class EscalationReportOut(BaseModel):

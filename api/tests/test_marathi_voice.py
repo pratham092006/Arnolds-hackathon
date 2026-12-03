@@ -31,7 +31,8 @@ def test_marathi_voice_uses_explicit_locale_and_returns_unicode(client, world, m
 
     def run(command, **kwargs):
         assert command[command.index("-l") + 1] == "mr"
-        assert command[command.index("--suppress-regex") + 1] == ".*[A-Za-z].*"
+        assert "--prompt" in command
+        assert "--suppress-regex" not in command  # it blocks end-of-text: Whisper never stops
         assert Path(command[command.index("-f") + 1]).is_file()
         result = Path(command[command.index("-of") + 1]).with_suffix(".txt")
         result.write_text(" मला फसवणुकीचा फोन आला. \n", encoding="utf-8")
@@ -54,7 +55,7 @@ def test_every_app_language_is_transcribed_with_its_own_whisper_code(client, wor
 
     def run(command, **kwargs):
         seen.append(command[command.index("-l") + 1])
-        assert "--suppress-regex" not in command  # the Marathi-only filter would drop English
+        assert "--prompt" not in command  # the Marathi hint is for Marathi only
         Path(command[command.index("-of") + 1]).with_suffix(".txt").write_text(
             "मुझे धोखाधड़ी का फोन आया", encoding="utf-8")
 

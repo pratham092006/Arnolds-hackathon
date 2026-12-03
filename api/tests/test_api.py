@@ -151,3 +151,32 @@ def test_checker_matches_identifiers_from_complaints(client, world):
     r = client.post("/checker/check", json={"text": "pay kycupdate.help@ybl now"}).json()
     assert r["verdict"] == "reported_scam"
     assert r["identifiers"][0]["complaint_count"] == 1
+
+
+def test_area_queue_shows_every_case_in_the_officers_jurisdiction(client, world):
+    c = file(client, world)
+    io_owns = any(r["ack_no"] == c["ack_no"]
+                  for r in client.get("/officer/queue", headers=as_user(world["io"])).json())
+    other_io = world["io2"] if io_owns else world["io"]
+
+    def area(who):
+        return client.get("/officer/queue?scope=area", headers=as_user(world[who])).json()
+
+    # A fellow IO at the same station sees it, marked as someone else's, phone still masked.
+    other_key = "io2" if other_io is world["io2"] else "io"
+    (row,) = area(other_key)
+    assert row["ack_no"] == c["ack_no"] and row["mine"] is False
+    assert row["owner_name"] in ("SI Patil", "SI Kale") and row["citizen_phone_masked"] == "98XXXXXX10"
+    assert client.get("/officer/queue", headers=as_user(other_io)).json() == []  # default: own only
+
+    # Up the chain: SHO, district SP, state nodal and I4C all see it; another district does not.
+    for who in ("sho", "sp", "state", "i4c"):
+        assert [r["ack_no"] for r in area(who)] == [c["ack_no"]], who
+    assert area("sp_other") == []
+
+    # Seeing is not acting: the other IO can read the case but not act on it.
+    assert client.get(f"/officer/cases/{c['id']}", headers=as_user(other_io)).status_code == 200
+    r = client.post(f"/officer/cases/{c['id']}/actions", headers=as_user(other_io),
+                    json={"action_code": "acknowledge", "note": "Looking into this"})
+    assert r.status_code == 403
+    assert client.get("/officer/queue?scope=everything", headers=as_user(other_io)).status_code == 422

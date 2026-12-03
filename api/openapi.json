@@ -962,8 +962,23 @@
           "officer"
         ],
         "summary": "My Queue",
+        "description": "E1. `mine`: open cases this officer owns. `area`: every open case in their jurisdiction\n(station for IO/SHO, district for SP, state for nodal, all for I4C), own cases first.\nSeeing a case is not acting on it: actions still need cases.can_act.",
         "operationId": "my_queue_officer_queue_get",
         "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mine",
+                "area"
+              ],
+              "type": "string",
+              "default": "mine",
+              "title": "Scope"
+            }
+          },
           {
             "name": "authorization",
             "in": "header",
@@ -4919,6 +4934,33 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine",
+            "default": false
           }
         },
         "type": "object",
