@@ -2,6 +2,7 @@
 change here is a contract change: tell the front-end owners."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -294,10 +295,17 @@ class IdentifierVerdict(BaseModel):
     reasons: list[str]
 
 
+class AiCheck(BaseModel):
+    risk: Literal["low", "medium", "high"]
+    explanation: str  # in the language the user wrote in
+    model: str  # backend that answered: local model name, "claude" or "cache"
+
+
 class CheckResponse(BaseModel):
     verdict: Verdict
     reasons: list[str]
     identifiers: list[IdentifierVerdict]
+    ai: AiCheck | None = None  # None when no AI backend was reachable
 
 
 # ---------------------------------------------------------------- admin / demo

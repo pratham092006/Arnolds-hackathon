@@ -88,20 +88,39 @@ def test_scam_check_none_without_ai():
     assert scam_check.assess("hello") is None
 
 
-def test_checker_adds_ai_explanation_in_users_language(client, monkeypatch):
+def test_checker_returns_ai_answer_separately(client, monkeypatch):
     hindi = "यह संदेश OTP माँग रहा है। किसी को OTP न बताएं।"
 
-    def fake_structured(task, system, user_text, schema, max_tokens=2048):
+    def fake_structured(task, system, user_text, schema, max_tokens=2048, meta=None):
         assert "<message>" in user_text  # user text is tagged, never bare
+        meta["backend"] = "gemma3:12b"
         risky = "OTP" in user_text
         return {"risk": "high" if risky else "low", "explanation": hindi if risky else "ok"}
 
     monkeypatch.setattr(llm, "structured", fake_structured)
     r = client.post("/checker/check", json={"text": "बैंक से बोल रहा हूँ, OTP बताइए"}).json()
-    assert r["verdict"] == "suspicious" and hindi in r["reasons"]
+    assert r["verdict"] == "suspicious"
+    assert r["ai"] == {"risk": "high", "explanation": hindi, "model": "gemma3:12b"}
+    assert hindi not in r["reasons"]
 
+    # A low-risk AI answer is still returned, so the page always shows the AI replied.
     r = client.post("/checker/check", json={"text": "See you at 5 for tea"}).json()
-    assert r["verdict"] == "safe" and "ok" not in r["reasons"]
+    assert r["verdict"] == "safe" and r["ai"]["risk"] == "low"
+
+
+def test_checker_without_ai_has_no_ai_field(client):
+    r = client.post("/checker/check", json={"text": "See you at 5 for tea"}).json()
+    assert r["ai"] is None and r["verdict"] == "safe"
+
+
+def test_structured_reports_backend(local):
+    _, replies = local
+    replies.append(FakeResponse('{"risk": "low"}'))
+    meta = {}
+    llm.structured("t", "sys", "y", SCHEMA, meta=meta)
+    assert meta == {"backend": "gemma3:12b"}
+    llm.structured("t", "sys", "y", SCHEMA, meta=meta)
+    assert meta == {"backend": "cache"}
 
 
 @pytest.mark.parametrize("text, code, latin", [

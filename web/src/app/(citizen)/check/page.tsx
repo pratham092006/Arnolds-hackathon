@@ -2,11 +2,11 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { AlertOctagon, AlertTriangle, CheckCircle2, ImageUp, Flag, Loader2, Search, ShieldCheck } from "lucide-react";
+import { AlertOctagon, AlertTriangle, CheckCircle2, ImageUp, Flag, Loader2, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
 import { processEvidence, reportSuspect, scamCheck } from "@/citizen/lib/api";
 import { entityKey } from "@/citizen/components/EntityEditor";
-import type { Entity, ScamCheckResult, Verdict } from "@/citizen/lib/types";
+import type { AiCheck, Entity, ScamCheckResult, Verdict } from "@/citizen/lib/types";
 import type { TKey } from "@/citizen/lib/i18n";
 
 const SAMPLES: { label: TKey; text: string }[] = [
@@ -38,6 +38,21 @@ function summaryOf(res: ScamCheckResult, t: (k: TKey, v?: Record<string, string 
   if (res.verdict === "suspicious") return t("sum_suspicious");
   if (!res.checks.length && !res.message_signals.length) return t("sum_nothing");
   return t("sum_safe");
+}
+
+const RISK_PILL: Record<AiCheck["risk"], string> = {
+  low: "bg-green-100 text-green-800",
+  medium: "bg-saffron-100 text-saffron-600",
+  high: "bg-red-100 text-red-800",
+};
+
+/** "gemma3:12b" -> "Gemma 3 (12B)"; "claude" -> "Claude". */
+function modelName(model: string): string {
+  if (model === "claude") return "Claude";
+  const [name, size] = model.split(":");
+  const pretty = name.replace(/^([a-z]+)(\d.*)?$/, (_, n: string, v?: string) =>
+    n.charAt(0).toUpperCase() + n.slice(1) + (v ? ` ${v}` : ""));
+  return size ? `${pretty} (${size.toUpperCase()})` : pretty;
 }
 
 const PILL: Record<Verdict, string> = {
@@ -147,6 +162,27 @@ export default function CheckPage() {
               <p className="mt-1">{summaryOf(res, t)}</p>
             </div>
           </div>
+
+          {res.ai ? (
+            <div className="card p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-semibold text-navy-900 flex items-center gap-2">
+                  <Sparkles size={18} className="text-navy-700" /> {t("ai_title")}
+                </h2>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${RISK_PILL[res.ai.risk]}`}>
+                  {t(`ai_risk_${res.ai.risk}` as TKey)}
+                </span>
+              </div>
+              <p className="mt-2 text-slate-800">{res.ai.explanation}</p>
+              <p className="mt-2 text-xs text-slate-500">
+                {res.ai.model === "cache"
+                  ? t("ai_cache")
+                  : t(res.ai.model === "claude" ? "ai_cloud" : "ai_local", { model: modelName(res.ai.model) })}
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">{t("ai_off")}</p>
+          )}
 
           {res.message_signals.length > 0 && (
             <div className="card p-5">

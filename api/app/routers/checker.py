@@ -11,7 +11,7 @@ from app.db import get_db
 from app.enums import EntityType, Verdict
 from app.models import Entity, Suspect
 from app.rate_limit import checker_limit
-from app.schemas import CheckRequest, CheckResponse, IdentifierVerdict
+from app.schemas import AiCheck, CheckRequest, CheckResponse, IdentifierVerdict
 
 router = APIRouter(prefix="/checker", tags=["scam-checker"], dependencies=[Depends(checker_limit)])
 
@@ -83,15 +83,15 @@ def check(body: CheckRequest, db: Session = Depends(get_db)):
         ))
 
     flags = [reason for pattern, reason in RED_FLAGS if re.search(pattern, text, re.IGNORECASE)]
-    # The AI can raise the verdict to "suspicious" but never to "reported scam": that needs
-    # real reports or complaints.
+    # The AI answer is returned on its own (shown as a separate card), not mixed into `reasons`.
     ai = scam_check.assess(text)
-    if ai and ai["risk"] != "low":
-        flags.append(ai["explanation"])
 
     if any(i.verdict == Verdict.REPORTED_SCAM for i in identifiers):
         verdict = Verdict.REPORTED_SCAM
-    elif flags or any(i.verdict == Verdict.SUSPICIOUS for i in identifiers):
+    # The AI can raise the verdict to "suspicious" but never to "reported scam": that needs
+    # real reports or complaints.
+    elif (flags or any(i.verdict == Verdict.SUSPICIOUS for i in identifiers)
+          or (ai and ai["risk"] != "low")):
         verdict = Verdict.SUSPICIOUS
     else:
         verdict = Verdict.SAFE
@@ -100,4 +100,5 @@ def check(body: CheckRequest, db: Session = Depends(get_db)):
                if i.verdict != Verdict.SAFE] + flags
     if verdict == Verdict.SAFE:
         reasons.append("Nothing matched our scam reports or warning signs. Stay careful.")
-    return CheckResponse(verdict=verdict, reasons=reasons, identifiers=identifiers)
+    return CheckResponse(verdict=verdict, reasons=reasons, identifiers=identifiers,
+                         ai=AiCheck(**ai) if ai else None)

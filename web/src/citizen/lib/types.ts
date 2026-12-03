@@ -116,11 +116,21 @@ export interface IdentifierCheck {
   report_count: number;
 }
 
+export interface AiCheck {
+  risk: "low" | "medium" | "high";
+  /** In the language the user wrote in. */
+  explanation: string;
+  /** Backend that answered: a local model name such as "gemma3:12b", "claude" or "cache". */
+  model: string;
+}
+
 export interface ScamCheckResult {
   verdict: Verdict;
   summary: string;
   checks: IdentifierCheck[];
   message_signals: string[];
+  /** null when no AI backend was reachable. */
+  ai: AiCheck | null;
 }
 
 export interface Notification {

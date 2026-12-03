@@ -58,27 +58,33 @@ def _save_cache(key: str, value: Any) -> None:
             log.warning("could not write AI cache %s: %s", _CACHE_PATH, e)
 
 
-def structured(task: str, system: str, user_text: str, schema: dict, max_tokens: int = 2048):
+def structured(task: str, system: str, user_text: str, schema: dict, max_tokens: int = 2048,
+               meta: dict | None = None):
     """Return a dict matching `schema`, from cache, Claude or the local model.
 
+    If `meta` is given, meta["backend"] is set to "cache", "claude" or the local model name.
     Raises LLMUnavailable when every configured backend fails.
     """
+    meta = {} if meta is None else meta
     key = hashlib.sha256(f"{task}\n{system}\n{user_text}".encode()).hexdigest()
     cached = _load_cache().get(key)
     if cached is not None:
+        meta["backend"] = "cache"
         return cached
 
-    backends = [_claude]
+    backends = [("claude", _claude)]
     if settings.local_llm_url:
-        backends = [_local, _claude] if settings.local_llm_first else [_claude, _local]
+        local = (settings.local_llm_model, _local)
+        backends = [local, *backends] if settings.local_llm_first else [*backends, local]
     errors = []
-    for backend in backends:
+    for name, backend in backends:
         try:
             data = backend(system, user_text, schema, max_tokens)
         except LLMUnavailable as e:
             errors.append(str(e))
             continue
         _save_cache(key, data)
+        meta["backend"] = name
         return data
     raise LLMUnavailable("; ".join(errors))
 

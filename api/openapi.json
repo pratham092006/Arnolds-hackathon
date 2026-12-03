@@ -2512,6 +2512,34 @@
         ],
         "title": "ActionCode"
       },
+      "AiCheck": {
+        "properties": {
+          "risk": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Risk"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk",
+          "explanation",
+          "model"
+        ],
+        "title": "AiCheck"
+      },
       "AssignRequest": {
         "properties": {
           "io_id": {
@@ -2740,6 +2768,16 @@
             },
             "type": "array",
             "title": "Identifiers"
+          },
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

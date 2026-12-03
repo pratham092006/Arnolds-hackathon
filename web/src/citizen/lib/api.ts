@@ -7,7 +7,7 @@
 // NEXT_PUBLIC_DEMO_ADMIN_ID the I4C admin that may switch the server's demo mode.
 
 import type {
-  CaseEvent, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
+  AiCheck, CaseEvent, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
   Level, NewComplaintInput, Notification, ScamCheckResult, Status, Verdict,
 } from "./types";
 import { CATEGORIES } from "./categories";
@@ -522,6 +522,7 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
     verdict: "safe" | "suspicious" | "reported_scam";
     reasons: string[];
     identifiers: { type: EntityType; value: string; verdict: "safe" | "suspicious" | "reported_scam"; report_count: number; reasons: string[] }[];
+    ai?: AiCheck | null;
   }>("/checker/check", { method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER });
   const v = (x: string): Verdict => (x === "reported_scam" ? "reported" : (x as Verdict));
   // Per-identifier reasons come back prefixed with "<value>: "; the rest are message-level signals.
@@ -531,6 +532,7 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
     summary: "",
     checks: r.identifiers.map((i) => ({ entity: { type: i.type, value: i.value }, verdict: v(i.verdict), reasons: i.reasons, report_count: i.report_count })),
     message_signals: r.reasons.filter((s) => !prefixed(s) && !s.startsWith("Nothing matched")),
+    ai: r.ai ?? null,
   };
 }
 
