@@ -14,10 +14,11 @@ _SAMPLE_RATE = 16_000
 _MAX_SECONDS = 30
 # Whisper language codes for the app's languages (all are in Whisper's multilingual set).
 LANGUAGES = frozenset({"en", "hi", "mr", "ta", "bn", "te", "gu"})
-# Marathi: Whisper drifts into Hindi or romanised text, so steer it with a Devanagari prompt,
-# drop Latin-letter tokens and require Devanagari output.
+# Marathi: Whisper drifts into Hindi or romanised text, so steer it with a Devanagari prompt
+# and require Devanagari output. Never --suppress-regex with Latin letters: it also suppresses
+# the end-of-text token, so Whisper loops on junk until the timeout (2-3 min on an M2).
 _EXTRA_ARGS = {
-    "mr": ["--suppress-nst", "--suppress-regex", ".*[A-Za-z].*",
+    "mr": ["--suppress-nst",
            "--prompt", "मराठी, देवनागरी लिपी: बँक खाते, फसवणूक, पैसे, तक्रार, ओटीपी, व्यवहार."],
 }
 
