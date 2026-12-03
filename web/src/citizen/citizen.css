@@ -1,0 +1,103 @@
+/* Citizen PWA styles (owner: Pratham): accessibility modes, animations. */
+
+html {
+  font-size: 16px;
+}
+html[data-large-text="true"] {
+  font-size: 19px;
+}
+
+
+
+/* High-contrast mode (A8): black on white, strong borders, underlined links. */
+html[data-contrast="high"] {
+  --bg: #ffffff;
+  --fg: #000000;
+  --muted: #000000;
+  --border: #000000;
+}
+html[data-contrast="high"] .card,
+html[data-contrast="high"] input,
+html[data-contrast="high"] textarea,
+html[data-contrast="high"] select,
+html[data-contrast="high"] button {
+  border-color: #000 !important;
+  border-width: 2px !important;
+}
+html[data-contrast="high"] a {
+  text-decoration: underline;
+}
+html[data-contrast="high"] .text-slate-500,
+html[data-contrast="high"] .text-slate-600 {
+  color: #000 !important;
+}
+
+/* Low-bandwidth mode: drop decoration, animation and images. */
+html[data-low-bandwidth="true"] .decor,
+html[data-low-bandwidth="true"] img {
+  display: none !important;
+}
+html[data-low-bandwidth="true"] *,
+html[data-low-bandwidth="true"] *::before,
+html[data-low-bandwidth="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* In the components layer so Tailwind utilities (e.g. bg-red-600) can override it. */
+@layer components {
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid #f28c1b;
+  outline-offset: 2px;
+}
+
+.tricolor {
+  background: linear-gradient(90deg, #ff9933 0 33.3%, #ffffff 33.3% 66.6%, #138808 66.6% 100%);
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+  100% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0); }
+}
+.pulse-ring {
+  animation: pulse-ring 1.4s ease-out infinite;
+}
+
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.bubble-in {
+  animation: bubble-in 0.25s ease-out both;
+}
+
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* Script fallbacks for the 7 supported languages. */
+body {
+  font-family: var(--font-sans), "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", sans-serif;
+}
