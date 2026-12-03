@@ -1,0 +1,10 @@
+{
+  "name": "Cyber Suraksha 2.0",
+  "short_name": "Cyber Suraksha",
+  "description": "Report cyber crime in under 5 minutes, check scams, and track your complaint.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fc",
+  "theme_color": "#0f2b57",
+  "icons": [{ "src": "/favicon.ico", "sizes": "48x48", "type": "image/x-icon" }]
+}
