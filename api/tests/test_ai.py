@@ -50,5 +50,11 @@ def test_rules_classifier():
     r = classifier.classify("They said CBI digital arrest, money laundering, video call police")
     assert r["subcategory"] == "digital_arrest"
 
+    # The lure beats the payment channel.
+    r = classifier.classify("Bank KYC update call, I sent money on UPI via PhonePe and GPay")
+    assert r["subcategory"] == "fake_kyc_fraud"
+    r = classifier.classify("Someone used my UPI to send money without my knowledge")
+    assert r["subcategory"] == "upi_fraud"
+
     r = classifier.classify("something strange happened to me yesterday")
     assert r["subcategory"] == "other" and r["confidence"] == 0.2
