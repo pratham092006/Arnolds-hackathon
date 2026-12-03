@@ -7,8 +7,12 @@ import 'api.dart';
 
 typedef VoiceUpdate = void Function(String id, String status, [String? text]);
 
-class MarathiVoice {
-  MarathiVoice(this._api, this._update);
+/// Records speech with the system microphone and has the API transcribe it. The in-app
+/// browser has no speech recognition, so the web page uses this for every language.
+class DeviceVoice {
+  DeviceVoice(this._api, this._update);
+
+  static const languages = {'en', 'hi', 'mr', 'ta', 'bn', 'te', 'gu'};
 
   final CitizenApi _api;
   final VoiceUpdate _update;
@@ -17,18 +21,20 @@ class MarathiVoice {
   static const _maxBytes = _sampleRate * 2 * 30;
 
   String? _id;
+  String _language = 'mr';
   Timer? _deadline;
   StreamSubscription<Uint8List>? _stream;
   bool _recording = false;
   bool _stopping = false;
   BytesBuilder? _samples;
 
-  Future<void> start(String id) async {
+  Future<void> start(String id, String language) async {
     if (_id != null) {
       _update(id, 'error', 'Another voice recording is already active.');
       return;
     }
     _id = id;
+    _language = language;
     try {
       final allowed = await _recorder.hasPermission();
       if (_id != id) return;
@@ -86,7 +92,7 @@ class MarathiVoice {
         _update(id, 'error', 'Record at least half a second of speech.');
         return;
       }
-      final text = await _api.transcribeMarathi(_makeWav(pcm));
+      final text = await _api.transcribe(_makeWav(pcm), _language);
       if (_id == id) _update(id, 'result', text);
     } catch (error) {
       if (_id == id) {
@@ -95,7 +101,7 @@ class MarathiVoice {
           'error',
           error is ApiException
               ? error.message
-              : 'Could not transcribe Marathi speech.',
+              : 'Could not transcribe the speech.',
         );
       }
     } finally {

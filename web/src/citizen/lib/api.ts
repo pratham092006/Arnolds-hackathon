@@ -57,10 +57,11 @@ function deadline(ms: number, outer?: AbortSignal): AbortSignal {
   return controller.signal;
 }
 
-export async function transcribeMarathi(audio: Blob, signal?: AbortSignal): Promise<string> {
+/** Server-side speech to text (Whisper). `language` is a 2-letter app language code, e.g. "hi". */
+export async function transcribeSpeech(audio: Blob, language: string, signal?: AbortSignal): Promise<string> {
   const form = new FormData();
   form.append("file", audio, "recording.wav");
-  const result = await http<{ text: string }>("/ai/transcribe/mr", {
+  const result = await http<{ text: string }>(`/ai/transcribe/${encodeURIComponent(language)}`, {
     method: "POST",
     body: form,
     signal: deadline(45_000, signal),

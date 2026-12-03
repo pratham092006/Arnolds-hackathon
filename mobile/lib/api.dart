@@ -126,10 +126,13 @@ class CitizenApi {
     }()) as Json;
   }
 
-  Future<String> transcribeMarathi(Uint8List wav) async {
+  Future<String> transcribe(Uint8List wav, String language) async {
     final data = await _read(() async {
       final request =
-          http.MultipartRequest('POST', Uri.parse('$baseUrl/ai/transcribe/mr'))
+          http.MultipartRequest(
+            'POST',
+            Uri.parse('$baseUrl/ai/transcribe/$language'),
+          )
             ..headers.addAll(await _requestHeaders())
             ..files.add(
               http.MultipartFile.fromBytes(

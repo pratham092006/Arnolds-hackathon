@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
 import { SPEECH_LANGS } from "@/citizen/lib/i18n";
 import { useApp } from "./Providers";
-import { useMarathiVoice } from "./useMarathiVoice";
+import { nativeBridge, useServerVoice } from "./useServerVoice";
 
 // Minimal typing for the Web Speech API (not in TS's DOM lib).
 interface SpeechRecognitionLike {
@@ -24,7 +24,11 @@ function getRecognition(): (new () => SpeechRecognitionLike) | null {
   return (w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null) as (new () => SpeechRecognitionLike) | null;
 }
 
-/** Marathi uses dedicated transcription. Other languages use browser recognition. */
+/**
+ * Browser speech recognition where it exists and works (Chrome, Safari). Marathi, and every
+ * language inside the phone app or a browser without recognition, records audio instead and
+ * has the API transcribe it.
+ */
 export function VoiceButton({
   defaultLang,
   onText,
@@ -36,6 +40,7 @@ export function VoiceButton({
 }) {
   const { t } = useApp();
   const [supported, setSupported] = useState(false);
+  const [native, setNative] = useState(false);
   const [ready, setReady] = useState(false);
   const [listening, setListening] = useState(false);
   const [lang, setLang] = useState(defaultLang);
@@ -43,13 +48,15 @@ export function VoiceButton({
   const [error, setError] = useState("");
   const recRef = useRef<SpeechRecognitionLike | null>(null);
 
-  const marathi = useMarathiVoice(onText);
-  const isMarathi = lang === "mr-IN";
-  const active = isMarathi ? marathi.status === "recording" : listening;
-  const pending = marathi.status === "starting" || marathi.status === "processing";
+  const server = useServerVoice(onText, lang.split("-")[0]);
+  // The in-app browser (iOS WKWebView, Android WebView) has no usable speech recognition.
+  const useServer = lang === "mr-IN" || native || !supported;
+  const active = useServer ? server.status === "recording" : listening;
+  const pending = server.status === "starting" || server.status === "processing";
 
   useEffect(() => {
     setSupported(!!getRecognition());
+    setNative(!!nativeBridge());
     setReady(true);
   }, []);
   useEffect(() => () => {
@@ -110,7 +117,7 @@ export function VoiceButton({
           aria-label={t("voice_lang")}
           value={lang}
           onChange={(e) => setLang(e.target.value)}
-          disabled={listening || marathi.status !== "idle"}
+          disabled={listening || server.status !== "idle"}
           className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
         >
           {SPEECH_LANGS.map((l) => (
@@ -121,8 +128,8 @@ export function VoiceButton({
         </select>
         <button
           type="button"
-          onClick={isMarathi ? (active ? marathi.stop : marathi.start) : (active ? stop : start)}
-          disabled={pending || (!isMarathi && !supported)}
+          onClick={useServer ? (active ? server.stop : server.start) : (active ? stop : start)}
+          disabled={pending}
           aria-pressed={active}
           aria-label={active ? t("voice_stop") : t("voice_start")}
           className={`grid place-items-center h-10 w-10 rounded-full text-white disabled:opacity-50 ${active ? "bg-red-600 pulse-ring" : "bg-navy-700 hover:bg-navy-800"}`}
@@ -135,15 +142,15 @@ export function VoiceButton({
           {listeningLabel} {interim && <span className="italic text-slate-600">“{interim}”</span>}
         </p>
       )}
-      {isMarathi && (
+      {useServer && (
         <p className="text-xs text-slate-600" aria-live="polite">
-          {marathi.status === "recording" ? "बोला. पूर्ण झाल्यावर थांबवा दाबा." :
-            marathi.status === "processing" ? "मराठी मजकूर तयार होत आहे…" :
-            marathi.status === "starting" ? "मायक्रोफोन सुरू होत आहे…" :
-            "३० सेकंदांपर्यंत बोला. मजकूर तयार करण्यासाठी ध्वनी अॅपच्या सर्व्हरवर पाठवला जातो."}
+          {server.status === "recording" ? t("voice_recording") :
+            server.status === "processing" ? t("voice_processing") :
+            server.status === "starting" ? t("voice_starting") :
+            t("voice_server_hint")}
         </p>
       )}
-      {(isMarathi ? marathi.error : error) && <p role="alert" className="text-xs text-red-700">{isMarathi ? marathi.error : error}</p>}
+      {(useServer ? server.error : error) && <p role="alert" className="text-xs text-red-700">{useServer ? server.error : error}</p>}
     </div>
   );
 }

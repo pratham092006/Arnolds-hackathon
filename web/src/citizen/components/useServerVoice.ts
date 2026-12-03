@@ -1,18 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { transcribeMarathi } from "@/citizen/lib/api";
+import { transcribeSpeech } from "@/citizen/lib/api";
 import { type BrowserRecording, startMarathiRecording } from "@/citizen/lib/marathi-voice";
+import { useApp } from "./Providers";
 
 type Status = "idle" | "starting" | "recording" | "processing";
 type Bridge = { postMessage: (command: string) => void };
 type VoiceEvent = CustomEvent<{ id: string; status: string; text?: string }>;
 
-function nativeBridge() {
+/** The phone app's native recorder, injected into its in-app browser. */
+export function nativeBridge() {
+  if (typeof window === "undefined") return undefined;
   return (window as Window & { CyberSurakshaVoice?: Bridge }).CyberSurakshaVoice;
 }
 
-export function useMarathiVoice(onText: (text: string) => void) {
+/**
+ * Records speech and has the API transcribe it (Whisper). Used for Marathi everywhere, and
+ * for every language where the browser has no speech recognition, such as the iPhone app.
+ * `language` is a 2-letter app language code ("hi", "mr", ...).
+ */
+export function useServerVoice(onText: (text: string) => void, language: string) {
+  const { t } = useApp();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const id = useRef<string | null>(null);
@@ -38,10 +49,10 @@ export function useMarathiVoice(onText: (text: string) => void) {
           if (update.text) onTextRef.current(update.text);
           break;
         case "denied":
-          setError("मायक्रोफोन वापरण्याची परवानगी द्या.");
+          setError(tRef.current("mic_denied"));
           break;
         case "error":
-          setError(update.text || "मराठी आवाज ओळखता आला नाही. पुन्हा प्रयत्न करा.");
+          setError(update.text || tRef.current("voice_failed"));
           break;
         default:
           return;
@@ -82,11 +93,11 @@ export function useMarathiVoice(onText: (text: string) => void) {
     const controller = new AbortController();
     fetchController.current = controller;
     try {
-      const text = await transcribeMarathi(await current.stop(), controller.signal);
+      const text = await transcribeSpeech(await current.stop(), language, controller.signal);
       if (id.current === active) onTextRef.current(text);
     } catch (failure) {
       if (id.current === active) {
-        setError(failure instanceof Error ? failure.message : "मराठी आवाज ओळखता आला नाही.");
+        setError(failure instanceof Error ? failure.message : t("voice_failed"));
       }
     } finally {
       if (id.current === active) {
@@ -104,7 +115,7 @@ export function useMarathiVoice(onText: (text: string) => void) {
     setStatus("starting");
     const bridge = nativeBridge();
     if (bridge) {
-      bridge.postMessage(`start:${active}`);
+      bridge.postMessage(`start:${active}:${language}`);
       return;
     }
     try {
@@ -121,8 +132,8 @@ export function useMarathiVoice(onText: (text: string) => void) {
       id.current = null;
       setStatus("idle");
       setError(failure instanceof Error && failure.name === "NotAllowedError"
-        ? "मायक्रोफोन वापरण्याची परवानगी द्या."
-        : failure instanceof Error ? failure.message : "मायक्रोफोन सुरू करता आला नाही.");
+        ? t("mic_denied")
+        : failure instanceof Error ? failure.message : t("voice_error", { e: "microphone unavailable" }));
     }
   }
 

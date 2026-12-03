@@ -40,3 +40,38 @@ def test_marathi_voice_uses_explicit_locale_and_returns_unicode(client, world, m
                            files={"file": ("marathi.wav", sample_wav(), "audio/wav")})
     assert response.status_code == 200
     assert response.json() == {"language": "mr", "text": "मला फसवणुकीचा फोन आला."}
+
+
+def test_every_app_language_is_transcribed_with_its_own_whisper_code(client, world, monkeypatch,
+                                                                       tmp_path):
+    """The iPhone app has no browser speech recognition, so Hindi etc. go through Whisper too."""
+    model = tmp_path / "test-model.bin"
+    model.touch()
+    monkeypatch.setattr(settings, "whisper_cli", "whisper-cli")
+    monkeypatch.setattr(settings, "whisper_model", str(model))
+    seen = []
+
+    def run(command, **kwargs):
+        seen.append(command[command.index("-l") + 1])
+        Path(command[command.index("-of") + 1]).with_suffix(".txt").write_text(
+            "मुझे धोखाधड़ी का फोन आया", encoding="utf-8")
+
+    monkeypatch.setattr(transcription.subprocess, "run", run)
+    response = client.post("/ai/transcribe/hi", headers=as_user(world["citizen"]),
+                           files={"file": ("hindi.wav", sample_wav(), "audio/wav")})
+    assert response.status_code == 200
+    assert response.json() == {"language": "hi", "text": "मुझे धोखाधड़ी का फोन आया"}
+    assert seen == ["hi"]
+
+    # A language the app doesn't offer is rejected before Whisper runs.
+    other = client.post("/ai/transcribe/fr", headers=as_user(world["citizen"]),
+                        files={"file": ("fr.wav", sample_wav(), "audio/wav")})
+    assert other.status_code == 422 and seen == ["hi"]
+
+
+def test_voice_without_whisper_installed_says_so(client, world, monkeypatch):
+    monkeypatch.setattr(settings, "whisper_cli", None)
+    response = client.post("/ai/transcribe/en", headers=as_user(world["citizen"]),
+                           files={"file": ("en.wav", sample_wav(), "audio/wav")})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Voice input is unavailable on this server."

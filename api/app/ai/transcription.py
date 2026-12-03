@@ -1,4 +1,4 @@
-"""Bounded Marathi dictation using a locally installed multilingual whisper.cpp model."""
+"""Bounded voice dictation (all 7 app languages) using a local multilingual whisper.cpp model."""
 
 import io
 import subprocess
@@ -12,6 +12,8 @@ from app.config import settings
 MAX_AUDIO_BYTES = 1_050_000
 _SAMPLE_RATE = 16_000
 _MAX_SECONDS = 30
+# Whisper language codes for the app's languages (all are in Whisper's multilingual set).
+LANGUAGES = frozenset({"en", "hi", "mr", "ta", "bn", "te", "gu"})
 _slots = BoundedSemaphore(1)
 
 
@@ -23,7 +25,9 @@ class TranscriptionUnavailable(RuntimeError):
     pass
 
 
-def transcribe_marathi(wav: bytes) -> str:
+def transcribe(wav: bytes, language: str = "mr") -> str:
+    if language not in LANGUAGES:
+        raise InvalidAudio("This language is not supported for voice input.")
     try:
         with wave.open(io.BytesIO(wav), "rb") as audio:
             frames = audio.getnframes()
@@ -40,7 +44,7 @@ def transcribe_marathi(wav: bytes) -> str:
 
     cli, model = settings.whisper_cli, settings.whisper_model
     if not cli or not model or not Path(model).is_file():
-        raise TranscriptionUnavailable("Marathi dictation is unavailable on this server.")
+        raise TranscriptionUnavailable("Voice input is unavailable on this server.")
     if not _slots.acquire(blocking=False):
         raise TranscriptionUnavailable("Another recording is being transcribed. Try again shortly.")
     try:
@@ -50,7 +54,7 @@ def transcribe_marathi(wav: bytes) -> str:
             recording.write_bytes(wav)
             try:
                 subprocess.run(
-                    [cli, "-m", model, "-f", str(recording), "-l", "mr",
+                    [cli, "-m", model, "-f", str(recording), "-l", language,
                      "-t", "4", "-nt", "-otxt", "-of", str(result)],
                     check=True,
                     timeout=35,
@@ -59,7 +63,7 @@ def transcribe_marathi(wav: bytes) -> str:
                 )
                 text = result.with_suffix(".txt").read_text(encoding="utf-8").strip()
             except (OSError, subprocess.SubprocessError) as exc:
-                raise TranscriptionUnavailable("Marathi transcription failed. Try again.") from exc
+                raise TranscriptionUnavailable("Transcription failed. Try again.") from exc
     finally:
         _slots.release()
     if not text:

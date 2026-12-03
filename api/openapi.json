@@ -458,15 +458,33 @@
         }
       }
     },
-    "/ai/transcribe/mr": {
+    "/ai/transcribe/{language}": {
       "post": {
         "tags": [
           "ai"
         ],
-        "summary": "Transcribe Marathi",
-        "description": "A5: transcribe a short Marathi recording into an editable complaint draft.",
-        "operationId": "transcribe_marathi_ai_transcribe_mr_post",
+        "summary": "Transcribe",
+        "description": "A5: transcribe a short recording in one of the app's languages into an editable draft.\n\nThe phone app's in-app browser has no speech recognition, so every language is recorded\non the device and transcribed here with Whisper.",
+        "operationId": "transcribe_ai_transcribe__language__post",
         "parameters": [
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "en",
+                "hi",
+                "mr",
+                "ta",
+                "bn",
+                "te",
+                "gu"
+              ],
+              "type": "string",
+              "title": "Language"
+            }
+          },
           {
             "name": "authorization",
             "in": "header",
@@ -507,7 +525,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_transcribe_marathi_ai_transcribe_mr_post"
+                "$ref": "#/components/schemas/Body_transcribe_ai_transcribe__language__post"
               }
             }
           }
@@ -2855,7 +2873,7 @@
         ],
         "title": "BankHoldSummary"
       },
-      "Body_transcribe_marathi_ai_transcribe_mr_post": {
+      "Body_transcribe_ai_transcribe__language__post": {
         "properties": {
           "file": {
             "type": "string",
@@ -2867,7 +2885,7 @@
         "required": [
           "file"
         ],
-        "title": "Body_transcribe_marathi_ai_transcribe_mr_post"
+        "title": "Body_transcribe_ai_transcribe__language__post"
       },
       "Body_upload_evidence_evidence_post": {
         "properties": {
@@ -5050,14 +5068,22 @@
           },
           "language": {
             "type": "string",
-            "const": "mr",
-            "title": "Language",
-            "default": "mr"
+            "enum": [
+              "en",
+              "hi",
+              "mr",
+              "ta",
+              "bn",
+              "te",
+              "gu"
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
         "required": [
-          "text"
+          "text",
+          "language"
         ],
         "title": "SpeechTranscript"
       },

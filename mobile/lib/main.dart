@@ -11,7 +11,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'api.dart';
-import 'marathi_voice.dart';
+import 'device_voice.dart';
 import 'native_demo.dart' show CitizenHome, NativeDemoApp, portalTheme;
 
 void main() => runApp(const CyberSuraksha());
@@ -68,7 +68,7 @@ class _PortalState extends State<Portal> with WidgetsBindingObserver {
   static const _channel = MethodChannel('cyber_suraksha/assistant');
   static const _configuredPortalUrl = String.fromEnvironment('WEB_URL');
   final _api = CitizenApi();
-  MarathiVoice? _voice;
+  DeviceVoice? _voice;
   late final _portal = Uri.parse(
     _configuredPortalUrl.isNotEmpty
         ? _configuredPortalUrl
@@ -233,16 +233,20 @@ class _PortalState extends State<Portal> with WidgetsBindingObserver {
         !const ['/report', '/check'].contains(page.path)) {
       return;
     }
+    // "start:<id>:<language>", "stop:<id>" or "cancel:<id>". Older pages send no language.
     final parts = message.split(':');
-    if (parts.length != 2 ||
+    if (parts.length < 2 ||
+        parts.length > 3 ||
         !RegExp(r'^[a-zA-Z0-9-]{1,72}$').hasMatch(parts[1])) {
       return;
     }
     final action = parts[0];
     final id = parts[1];
+    final language = parts.length == 3 ? parts[2] : 'mr';
+    if (!DeviceVoice.languages.contains(language)) return;
     if (action == 'start') {
-      _voice ??= MarathiVoice(_api, _sendVoiceUpdate);
-      await _voice!.start(id);
+      _voice ??= DeviceVoice(_api, _sendVoiceUpdate);
+      await _voice!.start(id, language);
     } else if (action == 'stop') {
       await _voice?.stop(id);
     } else if (action == 'cancel') {

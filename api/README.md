@@ -82,14 +82,19 @@ the private helper schema in the Data API. See the
 [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
 Hosted storage buckets are not configured by this migration.
 
-### Marathi dictation (A5)
+### Voice input (A5)
+
+Marathi, and every language inside the phone app (its in-app browser has no speech
+recognition), is recorded on the device and transcribed by `POST /ai/transcribe/{language}`
+(`en`, `hi`, `mr`, `ta`, `bn`, `te`, `gu`). Without Whisper configured it returns 503 and the
+citizen types instead.
 
 Install `whisper.cpp` and download a **multilingual** GGML model such as
 `ggml-small-q5_1.bin` from its model repository. Set `WHISPER_CLI` and
 `WHISPER_MODEL` in the API environment to their absolute paths, then restart the
 API. Keep the model outside Git.
 
-The Marathi mic in the browser uses a secure context (HTTPS or localhost).
+The browser mic needs a secure context (HTTPS or localhost).
 Updated iOS and Android builds capture audio with the system microphone and
 can use the local demo API. Each clip is limited to 30 seconds, processed locally
 by Whisper on the API host, and removed after transcription. The text is inserted
