@@ -1,0 +1,34 @@
+[project]
+name = "cyber-suraksha-api"
+version = "0.1.0"
+description = "Cyber Suraksha 2.0 back end: complaints, AI classification, SLA escalation engine, scam checker"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0.36",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.6",
+    "apscheduler>=3.10,<4",
+    "anthropic>=0.75",
+    "python-multipart>=0.0.12",
+    "psycopg[binary]>=3.2",
+    "pyjwt>=2.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.27",
+    "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# FastAPI dependency injection uses Depends() in defaults by design.
+ignore = ["B008", "C408"]
