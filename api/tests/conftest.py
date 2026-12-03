@@ -4,6 +4,8 @@ os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["RUN_SCHEDULER"] = "false"
 os.environ["SUPABASE_JWT_SECRET"] = ""
+# Tests must not depend on a developer's api/.env (e.g. rate limits off for rehearsals).
+os.environ["RATE_LIMIT_ENABLED"] = "true"
 
 from datetime import datetime
 
@@ -24,6 +26,7 @@ from app.models import District, State, Station, User
 settings.anthropic_api_key = None
 settings.supabase_jwt_secret = None
 settings.run_scheduler = False
+settings.rate_limit_enabled = True
 
 T0 = datetime(2026, 12, 3, 10, 0, 0)
 
