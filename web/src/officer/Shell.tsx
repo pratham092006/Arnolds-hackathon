@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, Building2, Landmark, ListChecks, LogOut, ShieldAlert, UserCog } from "lucide-react";
-import { API, call, DEMO_PERSONAS, getPersona, ROLE_LABEL, setPersona as savePersona, SUPERVISORS, type Me, type Note, type OfficerOut } from "./api";
+import { call, DEMO_PERSONAS, getPersona, ROLE_LABEL, setPersona as savePersona, SUPERVISORS, type Me, type Note, type OfficerOut } from "./api";
 
 interface Ctx {
   me: Me | null;
@@ -190,11 +190,7 @@ export function OfficerShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="flex-1">
-          {!API ? (
-            <p className="mx-auto max-w-2xl p-8 text-slate-700">
-              Set <code>NEXT_PUBLIC_API_URL</code> in <code>web/.env.local</code> and start the API: the officer console works on real cases only.
-            </p>
-          ) : !ready ? null : me ? (
+          {!ready ? null : me ? (
             me.role === "citizen" ? (
               <p className="mx-auto max-w-2xl p-8">This is a citizen account. <button className="underline" onClick={() => switchTo(null)}>Pick an officer</button>.</p>
             ) : (

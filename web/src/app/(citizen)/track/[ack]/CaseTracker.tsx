@@ -7,7 +7,7 @@ import {
   AlertTriangle, ArrowUpCircle, Bell, Building2, CheckCircle2, Circle, Copy, Fingerprint, Landmark,
   Lightbulb, Loader2, MessageSquare, Phone, PhoneCall, ShieldCheck, Siren, Star, Timer, XCircle,
 } from "lucide-react";
-import { canCitizenEscalate, getComplaint, getFeedback, getNotifications, provideInfo, requestCallback, requestEscalation, submitFeedback, USING_MOCK } from "@/citizen/lib/api";
+import { canCitizenEscalate, getComplaint, getFeedback, getNotifications, provideInfo, requestCallback, requestEscalation, submitFeedback } from "@/citizen/lib/api";
 import { formatDuration, LADDER } from "@/citizen/lib/sla";
 import { PREVENTION_TIPS } from "@/citizen/lib/categories";
 import { entityKey } from "@/citizen/components/EntityEditor";
@@ -77,10 +77,9 @@ export function CaseTracker() {
     if (x) setNotes(await getNotifications(x.ack_no));
   }, [ack]);
 
-  // The mock runs the escalation engine on every read, so poll fast; the real API is polled gently.
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, USING_MOCK ? 1000 : 5000);
+    const id = setInterval(refresh, 5000);
     return () => clearInterval(id);
   }, [refresh]);
   useEffect(() => {

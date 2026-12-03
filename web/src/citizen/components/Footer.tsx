@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useApp } from "./Providers";
-import { USING_MOCK } from "@/citizen/lib/api";
 
 export function Footer() {
   const { t, demo, setDemo } = useApp();
@@ -42,7 +41,6 @@ export function Footer() {
               />
             </label>
           )}
-          <p className="text-xs">{t("data_source")}: {USING_MOCK ? t("source_mock") : t("source_live")}</p>
         </div>
       </div>
     </footer>

@@ -143,7 +143,7 @@ The tracker opens. **Start talking immediately: the clock is already running.**
 
 1. Tap the accessibility icon (top right): turn on **Large text** and **High contrast**, then turn them off.
    **Say:** "Zero automated accessibility violations in English and Hindi."
-2. Tap the logo to go **Home**. In DevTools, open the **Network** tab, choose **Offline**, and reload. The app still opens, and so do Report and Scam Checker.
+2. Tap the logo to go **Home**. In DevTools, open the **Network** tab, choose **Offline**, and reload. The app still opens, and so do the Report and Scam Checker pages (filing and checking need the connection back).
    **Say:** "It installs like an app and works on weak connections. The 1930 button always works."
    Switch back to **No throttling**.
 
@@ -161,7 +161,7 @@ The tracker opens. **Start talking immediately: the clock is already running.**
 | `officer.sh` returns HTTP 409 | The action isn't allowed in the current state (e.g. closing twice). Move on. |
 | The bank commands say "No bank hold" | The case wasn't Golden Hour or no bank was picked. Skip that beat. |
 | Screenshot text isn't read | No internet for the OCR engine. The file still uploads with its SHA-256. Say "OCR runs on the phone". |
-| Everything is down | Remove `web/.env.local`, rebuild, and demo in **mock mode**. It runs fully in the browser; use **Load demo case** on /track. |
+| Everything is down | Restart both terminals (API first). Keep a screen recording of a rehearsal as the last resort. |
 
 ## Likely judge questions
 
