@@ -238,6 +238,18 @@ export const en = {
   sum_nothing: "We couldn't find a phone number, UPI ID or link to check. Paste the full message or the identifier.",
   sum_safe: "No reports found. This doesn't guarantee it's safe, so stay careful with OTPs and payments.",
   server_note: "Timeline entries, SMS texts and checker reasons come from the server and are shown in English.",
+  offline_banner: "You are offline. Pages you opened before still work.",
+  offline_title: "You're offline",
+  offline_body: "This page hasn't been saved on this device yet. Reconnect and try again.",
+  offline_works: "Your saved draft, the scam checker and complaints on this device still work offline.",
+  offline_1930: "No internet? You can still call the 1930 helpline.",
+  retry: "Try again",
+  install_app: "Install Cyber Suraksha",
+  install_sub: "Open it like an app, even with a weak connection.",
+  install_btn: "Install",
+  not_now: "Not now",
+  update_ready: "A new version is ready.",
+  reload: "Reload",
 };
 
 export type TKey = keyof typeof en;
