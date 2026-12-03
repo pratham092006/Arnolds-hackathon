@@ -22,17 +22,17 @@ const RULES: Rule[] = [
   {
     category: "Online Financial Fraud",
     subcategory: "Fraud Call / Vishing (fake KYC, fake bank call)",
-    keywords: ["kyc", "केवायसी", "bank call", "bank se", "account block", "account will be blocked", "otp", "ओटीपी", "anydesk", "teamviewer", "remote app", "customer id", "pan update", "बँक", "बैंक"],
+    keywords: ["kyc", "केवायसी", "bank call", "bank se", "account block", "account will be blocked", "otp", "ओटीपी", "anydesk", "teamviewer", "remote app", "customer id", "pan update", "बँक", "बैंक", "ஓடிபி", "வங்கி", "ওটিপি", "ব্যাংক", "ఓటీపీ", "బ్యాంక్", "ઓટીપી", "બેંક", "கேஒய்சி", "কেওয়াইসি", "కేవైసీ", "કેવાયસી"],
   },
   {
     category: "Online Financial Fraud",
     subcategory: "UPI Related Frauds",
-    keywords: ["upi", "gpay", "google pay", "phonepe", "paytm", "qr code", "collect request", "@ybl", "@okaxis", "@paytm", "@oksbi", "upi pin", "यूपीआय", "यूपीआई"],
+    keywords: ["upi", "gpay", "google pay", "phonepe", "paytm", "qr code", "collect request", "@ybl", "@okaxis", "@paytm", "@oksbi", "upi pin", "यूपीआय", "यूपीआई", "யுபிஐ", "ইউপিআই", "యూపీఐ", "યુપીઆઈ"],
   },
   {
     category: "Online Financial Fraud",
     subcategory: "Online Job Fraud",
-    keywords: ["job", "part time", "part-time", "work from home", "task", "like videos", "youtube like", "telegram task", "salary", "नोकरी", "नौकरी", "registration fee"],
+    keywords: ["job", "part time", "part-time", "work from home", "task", "like videos", "youtube like", "telegram task", "salary", "नोकरी", "नौकरी", "registration fee", "வேலை", "চাকরি", "ఉద్యోగం", "નોકરી"],
   },
   {
     category: "Online Financial Fraud",
@@ -93,7 +93,7 @@ const RULES: Rule[] = [
   },
 ];
 
-const MONEY_WORDS = ["rs", "₹", "rupees", "lost", "debited", "deducted", "transferred", "paid", "गेले", "कट", "पैसे", "रुपये"];
+const MONEY_WORDS = ["rs", "₹", "rupees", "lost", "debited", "deducted", "transferred", "paid", "गेले", "कट", "पैसे", "रुपये", "பணம்", "ரூபாய்", "টাকা", "డబ్బు", "రూపాయ", "પૈસા", "રૂપિયા"];
 
 export function classifyStory(story: string): Classification {
   const text = story.toLowerCase();
