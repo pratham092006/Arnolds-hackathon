@@ -113,7 +113,7 @@ export function VoiceButton({
       </div>
       {listening && (
         <p className="text-xs text-red-700" aria-live="polite">
-          {listeningLabel} {interim && <span className="italic text-slate-500">“{interim}”</span>}
+          {listeningLabel} {interim && <span className="italic text-slate-600">“{interim}”</span>}
         </p>
       )}
       {error && <p className="text-xs text-red-700">{error}</p>}

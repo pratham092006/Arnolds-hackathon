@@ -83,10 +83,10 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
       {files.map((f) => (
         <div key={f.id} className="rounded-xl border border-slate-200 bg-white p-3">
           <div className="flex items-start gap-3">
-            <FileImage className="text-slate-500 shrink-0" size={20} aria-hidden />
+            <FileImage className="text-slate-600 shrink-0" size={20} aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="font-medium text-sm truncate">{f.name}</p>
-              <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+              <p className="text-xs text-slate-600 flex items-center gap-1 mt-0.5">
                 <Fingerprint size={12} aria-hidden />
                 <span className="font-mono truncate" title={f.sha256}>
                   SHA-256 {f.sha256.slice(0, 16)}…
@@ -98,7 +98,7 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
               type="button"
               aria-label={`${t("remove")} ${f.name}`}
               onClick={() => onChange(files.filter((x) => x.id !== f.id))}
-              className="p-1 rounded text-slate-400 hover:text-red-600"
+              className="p-1 rounded text-slate-500 hover:text-red-600"
             >
               <X size={16} />
             </button>
@@ -115,7 +115,7 @@ export function EvidenceUploader({ files, onChange }: { files: EvidenceFile[]; o
               ))}
             </div>
           ) : (
-            <p className="mt-2 text-xs text-slate-500">{t("nothing_read")}</p>
+            <p className="mt-2 text-xs text-slate-600">{t("nothing_read")}</p>
           )}
         </div>
       ))}

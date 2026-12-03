@@ -12,7 +12,7 @@ import type {
   CaseEvent, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
   Level, NewComplaintInput, Notification, ScamCheckResult, Status, Verdict,
 } from "./types";
-import { CATEGORIES } from "./categories";
+import { CATEGORIES, PREVENTION_TIPS } from "./categories";
 import type { DemoSettings } from "./sla";
 import { classifyStory } from "./mock/classifier";
 import { extractEvidence } from "./mock/extract";
@@ -609,6 +609,30 @@ export async function submitFeedback(ack: string, rating: number, comment: strin
   const fb = { rating, review };
   saveExtra(ack, { feedback: fb });
   return fb;
+}
+
+// ------------------------------------------------------------------ awareness (F2)
+
+export interface Trend {
+  label: string; // UI subcategory (English, translate with tx)
+  count: number | null;
+  tip: string; // English, translate with tx
+}
+
+/** Scams reported most in the last 7 days, each with a prevention tip. */
+export async function getTrends(): Promise<Trend[]> {
+  if (BASE) {
+    const rows = await http<{ subcategory: string; label: string; count: number; prevention_tip: string }[]>("/public/trends");
+    return rows.map((r) => ({ label: uiCategory(r.subcategory, r.label).subcategory, count: r.count, tip: r.prevention_tip }));
+  }
+  // Mock: the scam types most reported nationally (NCRB / I4C), no live counts.
+  return [
+    "Fraud Call / Vishing (fake KYC, fake bank call)",
+    "UPI Related Frauds",
+    "Online Job Fraud",
+    "Investment / Trading Scam",
+    "Digital Arrest Scam",
+  ].map((label) => ({ label, count: null, tip: PREVENTION_TIPS[label][0] }));
 }
 
 // ------------------------------------------------------------------ demo mode

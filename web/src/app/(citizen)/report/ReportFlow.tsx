@@ -312,7 +312,7 @@ export function ReportFlow() {
                     {Math.round(c.confidence * 100)}% {t("confidence")}
                   </span>
                 </div>
-                {c.reasons.length > 0 && <p className="mt-2 text-xs text-slate-500">{t("why")}: {c.reasons.join(" · ")}</p>}
+                {c.reasons.length > 0 && <p className="mt-2 text-xs text-slate-600">{t("why")}: {c.reasons.join(" · ")}</p>}
               </div>
             )}
             <details className="rounded-xl border border-slate-200 bg-white p-3" open={!c || c.confidence < 0.5}>
@@ -441,7 +441,7 @@ export function ReportFlow() {
             <label className="block">
               <span className="text-sm font-medium">{t("utr_optional")}</span>
               <input value={d.utr} onChange={(e) => patch({ utr: e.target.value.toUpperCase() })} placeholder="e.g. 433812765409" className={`${input} mt-1 font-mono`} />
-              <span className="text-xs text-slate-500">{t("utr_help")}</span>
+              <span className="text-xs text-slate-600">{t("utr_help")}</span>
             </label>
             <div className="flex justify-end">
               <button onClick={() => advance("bank")} className={primary}>
@@ -545,10 +545,10 @@ export function ReportFlow() {
                   placeholder="422001"
                   className={`${input} mt-1`}
                 />
-                <span className="mt-1 block text-xs text-slate-500">{t("pincode_hint")}</span>
+                <span className="mt-1 block text-xs text-slate-600">{t("pincode_hint")}</span>
               </label>
             </div>
-            <p className="text-xs text-slate-500">{t("otp_note")}</p>
+            <p className="text-xs text-slate-600">{t("otp_note")}</p>
             <div className="flex justify-end">
               <button type="submit" className={primary}>
                 {t("next")}
@@ -588,7 +588,7 @@ export function ReportFlow() {
                 .filter((s) => s !== "review")
                 .map((s) => (
                   <div key={s} className="p-3 flex gap-3">
-                    <dt className="w-28 shrink-0 text-slate-500">{t(`step_${s}` as TKey)}</dt>
+                    <dt className="w-28 shrink-0 text-slate-600">{t(`step_${s}` as TKey)}</dt>
                     <dd className="flex-1 min-w-0 break-words">{answerFor(s)}</dd>
                     <button onClick={() => go(s)} className="text-navy-700 hover:underline text-xs shrink-0">
                       {t("edit")}
@@ -613,7 +613,7 @@ export function ReportFlow() {
     <div className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
       <div className="flex items-center justify-between gap-3 mb-4">
         <h1 className="text-2xl font-bold text-navy-900">{t("card_report_title")}</h1>
-        <span className="text-sm text-slate-500 tabular-nums">
+        <span className="text-sm text-slate-600 tabular-nums">
           {idx + 1} / {flow.length}
         </span>
       </div>
@@ -659,7 +659,7 @@ export function ReportFlow() {
           <li key={s} className="space-y-2">
             <BotBubble>{questions[s]}</BotBubble>
             <div className="flex justify-end gap-2 items-end">
-              <button onClick={() => go(s)} className="text-xs text-slate-400 hover:text-navy-700" aria-label={`${t("edit_answer")}: ${questions[s]}`}>
+              <button onClick={() => go(s)} className="text-xs text-slate-500 hover:text-navy-700" aria-label={`${t("edit_answer")}: ${questions[s]}`}>
                 <Pencil size={12} />
               </button>
               <div className="bubble-in max-w-[85%] rounded-2xl rounded-br-sm bg-navy-700 text-white px-4 py-2.5 text-sm whitespace-pre-wrap break-words">
@@ -683,7 +683,7 @@ export function ReportFlow() {
       </ol>
 
       {idx > 0 && (
-        <button onClick={() => go(flow[idx - 1])} className="mt-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy-700">
+        <button onClick={() => go(flow[idx - 1])} className="mt-4 inline-flex items-center gap-1 text-sm text-slate-600 hover:text-navy-700">
           <ChevronLeft size={16} /> {t("back")}
         </button>
       )}

@@ -47,6 +47,7 @@ export function Header() {
               onClick={() => setA11yOpen((v) => !v)}
               aria-expanded={a11yOpen}
               aria-controls="a11y-panel"
+              aria-label={t("a11y")}
               className="flex items-center gap-1 hover:underline"
             >
               <Accessibility size={14} aria-hidden /> <span className="hidden sm:inline">{t("a11y")}</span>
@@ -78,7 +79,7 @@ export function Header() {
           </span>
           <span className="min-w-0">
             <span className="block font-bold text-navy-900 leading-tight">{t("app_name")} 2.0</span>
-            <span className="block text-[11px] text-slate-500 leading-tight truncate">{t("tagline")}</span>
+            <span className="block text-[11px] text-slate-600 leading-tight truncate">{t("tagline")}</span>
           </span>
         </Link>
 

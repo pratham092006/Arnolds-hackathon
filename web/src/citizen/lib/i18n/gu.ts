@@ -263,6 +263,10 @@ export const gu: Dict = {
   info_reply_ph: "તમારો જવાબ અહીં લખો",
   info_send: "જવાબ મોકલો",
   info_short: "કૃપા કરીને ઓછામાં ઓછા થોડા શબ્દો લખો.",
+  trend_title: "આ અઠવાડિયાના સામાન્ય કૌભાંડ",
+  trend_sub: "છેલ્લા 7 દિવસમાં આ પ્લેટફોર્મ પર લોકોએ શું નોંધાવ્યું, અને સુરક્ષિત કેવી રીતે રહેવું.",
+  trend_count: "{n} રિપોર્ટ",
+  trend_check: "શંકાસ્પદ સંદેશ મળ્યો? તપાસો",
 };
 
 /** Fixed content keyed by the English source text. */
@@ -294,6 +298,10 @@ export const guContent: Content = {
   "Unauthorised Access / Data Breach": "અનધિકૃત પ્રવેશ / ડેટા ચોરી",
   "Cryptocurrency Fraud": "ક્રિપ્ટોકરન્સી છેતરપિંડી",
   "Other": "અન્ય",
+  "Open your bank's official app to check KYC requests.": "KYC વિનંતીઓ તપાસવા તમારી બેંકની સત્તાવાર એપ ખોલો.",
+  "Receiving money never requires entering your UPI PIN.": "પૈસા મેળવવા માટે ક્યારેય UPI PIN નાખવાની જરૂર નથી.",
+  "Verify the employer before paying any recruitment fee.": "ભરતી ફી ચૂકવતા પહેલાં નોકરીદાતાની ખાતરી કરો.",
+  "Verify requests independently through official channels.": "વિનંતીઓની ખાતરી હંમેશા સત્તાવાર માધ્યમોથી જાતે કરો.",
   "E-commerce / Online Shopping Fraud": "ઈ-કોમર્સ / ઓનલાઇન શોપિંગ છેતરપિંડી",
   "Lottery / Gift Scam": "લોટરી / ભેટ કૌભાંડ",
   "SIM Swap / OTP Fraud": "સિમ સ્વેપ / OTP છેતરપિંડી",
