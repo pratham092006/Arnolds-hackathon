@@ -3,6 +3,7 @@
 // Dev auth: X-Demo-User = the selected persona's users.id (seed ids below).
 
 import { staffHeaders } from "./session";
+import type { Accountability, EscalationReport } from "../api";
 
 export const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
@@ -70,6 +71,7 @@ export interface StaffUser {
 }
 
 export interface OfficerCase {
+  escalation_reports: EscalationReport[];
   id: number;
   ack_no: string;
   status: string;
@@ -210,6 +212,7 @@ export const api = {
   officers: (as: number) => http<Officer[]>("/officer/officers", as),
   evidence: (as: number, id: number) => http<EvidenceItem[]>(`/officer/cases/${id}/evidence`, as),
   escalations: (as: number) => http<EscalationItem[]>("/supervisor/escalations", as),
+  accountability: (as: number) => http<Accountability>("/supervisor/accountability", as),
   holds: (as: number) => http<Hold[]>("/bank/requests", as),
   setHold: (as: number, id: number, status: Hold["status"], note: string) =>
     http<Hold>(`/bank/requests/${id}/status`, as, post({ status, note })),

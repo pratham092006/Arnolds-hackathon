@@ -244,6 +244,7 @@ export function StaffHeader() {
   const nav = [
     authenticated && persona.role !== "bank" && { href: "/officer", label: "My queue" },
     authenticated && SUPERVISOR_ROLES.includes(persona.role) && { href: "/officer/escalations", label: "Escalations" },
+    authenticated && SUPERVISOR_ROLES.includes(persona.role) && { href: "/officer/accountability", label: "Accountability" },
     authenticated && persona.role === "bank" && { href: "/bank", label: "Hold requests" },
     { href: "/dashboard", label: "Public dashboard" },
   ].filter(Boolean) as { href: string; label: string }[];
