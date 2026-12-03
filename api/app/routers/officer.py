@@ -1,7 +1,7 @@
 """Officer and supervisor side: queue (E1), case view (E2), escalation queue (E3)."""
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.ai.taxonomy import LABELS
@@ -10,17 +10,26 @@ from app.clock import utcnow
 from app.db import get_db
 from app.domain import cases
 from app.domain.routing import in_jurisdiction, jurisdiction_filter
-from app.enums import LEVEL_LABEL, OFFICER_ROLES, SUPERVISOR_ROLES, ActionCode, Level, Status
-from app.models import Complaint, User
+from app.enums import (
+    LEVEL_LABEL,
+    OFFICER_ROLES,
+    SUPERVISOR_ROLES,
+    ActionCode,
+    Level,
+    Role,
+    Status,
+)
+from app.models import Complaint, District, Station, User
 from app.routers.errors import domain_errors
 from app.schemas import (
     AssignRequest,
     EscalationQueueItem,
     OfficerActionRequest,
     OfficerCaseOut,
+    OfficerOut,
     QueueItem,
 )
-from app.views import officer_case, queue_item, sla_out
+from app.views import officer_case, queue_item, sla_out, user_out
 
 router = APIRouter(tags=["officer"])
 officer_only = require_roles(*OFFICER_ROLES)
@@ -118,3 +127,36 @@ def escalation_queue(db: Session = Depends(get_db), sup: User = Depends(supervis
         ))
     return out
 
+
+
+def _stations_in_area(sup: User):
+    role = Role(sup.role)
+    q = select(Station.id)
+    if role == Role.SHO:
+        return q.where(Station.id == sup.station_id)
+    if role == Role.SP:
+        return q.where(Station.district_id == sup.district_id)
+    if role == Role.STATE_NODAL:
+        return q.join(District, Station.district_id == District.id).where(
+            District.state_id == sup.state_id)
+    return q  # I4C: everywhere
+
+
+@router.get("/officer/officers", response_model=list[OfficerOut])
+def officers_in_area(station_id: int | None = None, db: Session = Depends(get_db),
+                     sup: User = Depends(supervisor_only)):
+    """Investigating officers a supervisor may assign (rule 7), least loaded first."""
+    open_cases = (
+        select(func.count(Complaint.id))
+        .where(Complaint.owner_id == User.id, Complaint.status != Status.CLOSED)
+        .correlate(User)
+        .scalar_subquery()
+    )
+    q = (select(User, open_cases, Station.name)
+         .join(Station, User.station_id == Station.id)
+         .where(User.role == Role.IO, User.station_id.in_(_stations_in_area(sup))))
+    if station_id is not None:
+        q = q.where(User.station_id == station_id)
+    rows = db.execute(q.order_by(open_cases, User.id)).all()
+    return [OfficerOut(**user_out(u).model_dump(), station_name=name, open_cases=n)
+            for u, n, name in rows]

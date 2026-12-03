@@ -19,23 +19,28 @@ from app.enums import Role
 from app.models import User
 
 
+def token_claims(authorization: str | None) -> dict:
+    """Verify a Supabase access token and return its claims."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing bearer token")
+    try:
+        return jwt.decode(
+            authorization.split(" ", 1)[1],
+            settings.supabase_jwt_secret,
+            algorithms=["HS256"],
+            audience="authenticated",
+        )
+    except jwt.PyJWTError as e:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token") from e
+
+
 def current_user(
     db: Session = Depends(get_db),
     authorization: str | None = Header(default=None),
     x_demo_user: int | None = Header(default=None),
 ) -> User:
     if settings.supabase_jwt_secret:
-        if not authorization or not authorization.lower().startswith("bearer "):
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing bearer token")
-        try:
-            claims = jwt.decode(
-                authorization.split(" ", 1)[1],
-                settings.supabase_jwt_secret,
-                algorithms=["HS256"],
-                audience="authenticated",
-            )
-        except jwt.PyJWTError as e:
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token") from e
+        claims = token_claims(authorization)
         user = db.scalars(select(User).where(User.auth_uid == claims.get("sub"))).first()
     else:
         if x_demo_user is None:
