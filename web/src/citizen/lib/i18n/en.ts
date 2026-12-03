@@ -250,6 +250,13 @@ export const en = {
   not_now: "Not now",
   update_ready: "A new version is ready.",
   reload: "Reload",
+  fb_title: "Your complaint is closed. How did we do?",
+  fb_stars: "{n} out of 5",
+  fb_comment: "Anything you want to tell us? (optional)",
+  fb_send: "Send feedback",
+  fb_thanks: "Thank you. Your rating helps us improve.",
+  fb_review: "A senior officer has been asked to review how your case was handled.",
+  hold_rejected: "Bank could not hold the money",
 };
 
 export type TKey = keyof typeof en;
