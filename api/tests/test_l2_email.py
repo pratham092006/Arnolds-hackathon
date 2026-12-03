@@ -36,6 +36,8 @@ def test_email_sent_when_case_reaches_l2(db, world, outbox):
     assert to == "l2-officer@example.com"
     assert c.ack_no in subject and "L2" in subject
     assert "SP Nashik" in body and f"/officer/cases/{c.id}" in body
+    # The missed-deadline report rides along: who failed and who has it now.
+    assert "MISSED-DEADLINE REPORT" in body and "PI Deshmukh, Station In-charge (SHO)" in body
     # No citizen PII in an email that leaves the system.
     assert world["citizen"].phone not in body and "fraud@ybl" not in body and "Ramesh" not in body
 

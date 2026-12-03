@@ -19,17 +19,19 @@ from app.enums import (
     Role,
     Status,
 )
-from app.models import Complaint, District, Station, User
+from app.models import Complaint, District, EscalationReport, Station, User
 from app.routers.errors import domain_errors
 from app.schemas import (
+    AccountabilityOut,
     AssignRequest,
     EscalationQueueItem,
+    OfficerAccountability,
     OfficerActionRequest,
     OfficerCaseOut,
     OfficerOut,
     QueueItem,
 )
-from app.views import officer_case, queue_item, sla_out, user_out
+from app.views import officer_case, queue_item, report_out, sla_out, user_out
 
 router = APIRouter(tags=["officer"])
 officer_only = require_roles(*OFFICER_ROLES)
@@ -127,6 +129,43 @@ def escalation_queue(db: Session = Depends(get_db), sup: User = Depends(supervis
         ))
     return out
 
+
+@router.get("/supervisor/accountability", response_model=AccountabilityOut)
+def accountability(db: Session = Depends(get_db), sup: User = Depends(supervisor_only)):
+    """Rule 8: missed deadlines per officer, from the reports filed on each escalation.
+
+    Scoped to cases in the supervisor's area (station, district, state; I4C sees all).
+    """
+    reports = db.scalars(
+        select(EscalationReport)
+        .join(Complaint, EscalationReport.complaint_id == Complaint.id)
+        .where(jurisdiction_filter(sup))
+        .order_by(EscalationReport.created_at.desc(), EscalationReport.id.desc())
+    ).all()
+
+    per: dict[int, OfficerAccountability] = {}
+    for r in reports:
+        if r.failed_officer_id is None:
+            continue
+        f = (r.facts or {}).get("failed_officer") or {}
+        row = per.get(r.failed_officer_id)
+        if row is None:
+            row = per[r.failed_officer_id] = OfficerAccountability(
+                officer_id=r.failed_officer_id, name=f.get("name", ""), role=f.get("role", ""),
+                station=f.get("station"), missed_deadlines=0, citizen_escalations=0,
+                golden_hour_misses=0, worst_overdue_minutes=None, last_miss_at=None)
+        if r.kind == "sla_breach":
+            row.missed_deadlines += 1
+            row.golden_hour_misses += bool((r.facts or {}).get("golden_hour"))
+            row.last_miss_at = max(filter(None, [row.last_miss_at, r.created_at]))
+        else:
+            row.citizen_escalations += 1
+        if r.overdue_minutes is not None:
+            row.worst_overdue_minutes = max(row.worst_overdue_minutes or 0, r.overdue_minutes)
+
+    officers = sorted(per.values(), key=lambda o: (-o.missed_deadlines,
+                                                   -o.golden_hour_misses, o.name))
+    return AccountabilityOut(officers=officers, reports=[report_out(r) for r in reports[:50]])
 
 
 def _stations_in_area(sup: User):

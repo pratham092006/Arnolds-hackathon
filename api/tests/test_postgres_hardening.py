@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.db import Base
-from app.models import CaseEvent, User
+from app.models import CaseEvent, EscalationReport, User
 from app.seed import seed_demo
 
 
@@ -47,13 +47,17 @@ def test_postgres_append_only_and_rls():
         citizen.auth_uid = "00000000-0000-0000-0000-000000000001"
         db.commit()
         event_id = db.scalar(select(CaseEvent.id).limit(1))
-    migration = Path(__file__).resolve().parents[1] / "db/migrations/001_hardening.sql"
-    with engine.connect() as connection:
-        connection.execute(text(migration.read_text()))
-        connection.commit()
-        # A second run must also be safe.
-        connection.execute(text(migration.read_text()))
-        connection.commit()
+        report_id = db.scalar(select(EscalationReport.id).limit(1))
+        assert report_id is not None  # the seed escalates cases, so reports exist
+    migrations = Path(__file__).resolve().parents[1] / "db/migrations"
+    for name in ("001_hardening.sql", "002_escalation_reports.sql"):
+        sql = (migrations / name).read_text()
+        with engine.connect() as connection:
+            connection.execute(text(sql))
+            connection.commit()
+            # A second run must also be safe.
+            connection.execute(text(sql))
+            connection.commit()
     with engine.begin() as connection:
         connection.execute(text("SET LOCAL ROLE authenticated"))
         connection.execute(
@@ -62,6 +66,8 @@ def test_postgres_append_only_and_rls():
         )
         assert connection.scalar(text("SELECT count(*) FROM public.complaints")) == 25
         assert connection.scalar(text("SELECT count(*) FROM public.users")) == 1
+        # Citizens never see the officers' missed-deadline records, even on their own case.
+        assert connection.scalar(text("SELECT count(*) FROM public.escalation_reports")) == 0
     with engine.begin() as connection:
         connection.execute(text("SET LOCAL ROLE authenticated"))
         assert connection.scalar(text("SELECT count(*) FROM public.complaints")) == 0
@@ -71,4 +77,10 @@ def test_postgres_append_only_and_rls():
         )
     with pytest.raises(DBAPIError, match="append-only"), engine.begin() as connection:
         connection.execute(text("DELETE FROM public.case_events WHERE id=:id"), {"id": event_id})
+    with pytest.raises(DBAPIError, match="append-only"), engine.begin() as connection:
+        connection.execute(text("UPDATE public.escalation_reports SET reason='x' WHERE id=:id"),
+                           {"id": report_id})
+    with pytest.raises(DBAPIError, match="append-only"), engine.begin() as connection:
+        connection.execute(text("DELETE FROM public.escalation_reports WHERE id=:id"),
+                           {"id": report_id})
     engine.dispose()
