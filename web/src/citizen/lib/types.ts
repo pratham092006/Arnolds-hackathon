@@ -94,7 +94,7 @@ export interface Complaint {
   sla_due_at: string;
   sla_started_at: string;
   paused: boolean;
-  citizen: { name: string; phone: string; state: string; district: string };
+  citizen: { name: string; phone: string; state: string; district: string; pincode?: string };
   suspect: Entity[];
   evidence: EvidenceFile[];
   events: CaseEvent[];
@@ -104,6 +104,7 @@ export interface Complaint {
   // Set only when the data comes from the FastAPI back end.
   server_id?: number;
   server_can_escalate?: boolean;
+  info_request?: string | null; // officer's question while the case waits on the citizen
 }
 
 export type Verdict = "safe" | "suspicious" | "reported";
@@ -142,5 +143,5 @@ export interface NewComplaintInput {
   utr: string;
   suspect: Entity[];
   evidence: EvidenceFile[];
-  citizen: { name: string; phone: string; state: string; district: string };
+  citizen: { name: string; phone: string; state: string; district: string; pincode?: string };
 }

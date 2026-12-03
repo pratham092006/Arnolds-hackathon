@@ -7,7 +7,7 @@ import {
   AlertTriangle, ArrowUpCircle, Bell, Building2, CheckCircle2, Circle, Copy, Fingerprint, Landmark,
   Lightbulb, Loader2, MessageSquare, Phone, PhoneCall, ShieldCheck, Siren, Star, Timer, XCircle,
 } from "lucide-react";
-import { canCitizenEscalate, getComplaint, getFeedback, getNotifications, requestCallback, requestEscalation, submitFeedback, USING_MOCK } from "@/citizen/lib/api";
+import { canCitizenEscalate, getComplaint, getFeedback, getNotifications, provideInfo, requestCallback, requestEscalation, submitFeedback, USING_MOCK } from "@/citizen/lib/api";
 import { formatDuration, LADDER } from "@/citizen/lib/sla";
 import { PREVENTION_TIPS } from "@/citizen/lib/categories";
 import { entityKey } from "@/citizen/components/EntityEditor";
@@ -66,6 +66,8 @@ export function CaseTracker() {
   const [stars, setStars] = useState(0);
   const [fbComment, setFbComment] = useState("");
   const [fbErr, setFbErr] = useState("");
+  const [infoText, setInfoText] = useState("");
+  const [infoErr, setInfoErr] = useState("");
 
   useEffect(() => setFb(getFeedback(ack)), [ack]);
 
@@ -88,7 +90,7 @@ export function CaseTracker() {
 
   if (c === undefined)
     return (
-      <div className="grid place-items-center py-24 text-slate-500">
+      <div className="grid place-items-center py-24 text-slate-600">
         <Loader2 className="animate-spin" />
       </div>
     );
@@ -144,7 +146,7 @@ export function CaseTracker() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-slate-500">{t("ack_label")}</p>
+          <p className="text-sm text-slate-600">{t("ack_label")}</p>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl sm:text-3xl font-bold font-mono text-navy-900">{c.ack_no}</h1>
             <button
@@ -153,7 +155,7 @@ export function CaseTracker() {
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               }}
-              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+              className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100"
               aria-label={t("copy_ack")}
             >
               {copied ? <CheckCircle2 size={18} className="text-indiagreen-600" /> : <Copy size={18} />}
@@ -170,16 +172,59 @@ export function CaseTracker() {
         )}
       </div>
 
+      {/* Officer asked for more information: the SLA clock is paused until the citizen replies */}
+      {c.info_request && (
+        <section className="card border-saffron-500 bg-saffron-50 p-5" aria-labelledby="info-h" role="alert">
+          <h2 id="info-h" className="font-semibold text-navy-900 flex items-center gap-2">
+            <MessageSquare size={18} aria-hidden /> {t("info_title")}
+          </h2>
+          <p className="mt-2 rounded-xl bg-white border border-saffron-100 p-3 text-slate-800 whitespace-pre-wrap">{c.info_request}</p>
+          <p className="mt-2 text-xs text-slate-600">{t("info_paused")}</p>
+          <textarea
+            rows={3}
+            value={infoText}
+            onChange={(e) => setInfoText(e.target.value)}
+            placeholder={t("info_reply_ph")}
+            aria-label={t("info_reply_ph")}
+            className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+          />
+          {infoErr && <p className="text-sm text-red-700">{infoErr}</p>}
+          <button
+            disabled={busy}
+            onClick={async () => {
+              if (infoText.trim().length < 3) {
+                setInfoErr(t("info_short"));
+                return;
+              }
+              setBusy(true);
+              setInfoErr("");
+              try {
+                setC(await provideInfo(c.ack_no, infoText.trim()));
+                setInfoText("");
+                refresh();
+              } catch (e) {
+                setInfoErr(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="mt-2 rounded-xl bg-navy-700 hover:bg-navy-800 text-white px-4 py-2 font-semibold disabled:opacity-40"
+          >
+            {t("info_send")}
+          </button>
+        </section>
+      )}
+
       {/* Stage stepper (D1) */}
       <ol className="card p-4 grid grid-cols-5 gap-1" aria-label="Complaint progress">
         {STAGES.map((s, i) => {
           const done = i <= stageIdx;
           return (
             <li key={s.key} className="flex flex-col items-center text-center gap-1.5" aria-current={i === stageIdx ? "step" : undefined}>
-              <span className={`grid place-items-center h-8 w-8 rounded-full ${done ? "bg-navy-700 text-white" : "bg-slate-100 text-slate-400"}`}>
+              <span className={`grid place-items-center h-8 w-8 rounded-full ${done ? "bg-navy-700 text-white" : "bg-slate-100 text-slate-500"}`}>
                 {done ? <CheckCircle2 size={16} /> : <Circle size={14} />}
               </span>
-              <span className={`text-[11px] sm:text-xs leading-tight ${done ? "text-navy-900 font-medium" : "text-slate-400"}`}>{t(s.label)}</span>
+              <span className={`text-[11px] sm:text-xs leading-tight ${done ? "text-navy-900 font-medium" : "text-slate-500"}`}>{t(s.label)}</span>
             </li>
           );
         })}
@@ -188,13 +233,13 @@ export function CaseTracker() {
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3 space-y-6">
           {/* Owner + SLA countdown (D2) */}
-          <section className={`card p-5 ${!monitoring && c.status !== "closed" && frac >= 0.8 ? "border-red-300" : ""}`} aria-labelledby="owner-h">
+          <section className={`card p-5 ${!monitoring && !c.paused && c.status !== "closed" && frac >= 0.8 ? "border-red-300" : ""}`} aria-labelledby="owner-h">
             <div className="flex items-start gap-3">
               <span className="grid place-items-center h-11 w-11 rounded-xl bg-navy-50 text-navy-700 shrink-0">
                 <Building2 size={22} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-xs uppercase tracking-wide text-slate-500">{t("currently_with", { level: LADDER[c.level].short })}</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">{t("currently_with", { level: LADDER[c.level].short })}</p>
                 <h2 id="owner-h" className="text-lg font-semibold text-navy-900">{c.owner}</h2>
               </div>
             </div>
@@ -204,6 +249,10 @@ export function CaseTracker() {
               </p>
             ) : monitoring ? (
               <p className="mt-4 text-sm text-slate-600">{t("monitoring_note")}</p>
+            ) : c.paused ? (
+              <p className="mt-4 text-sm text-slate-700 flex items-center gap-1.5">
+                <Timer size={16} aria-hidden /> {t("info_paused")}
+              </p>
             ) : (
               <div className="mt-4">
                 <div className="flex items-end justify-between">
@@ -217,7 +266,7 @@ export function CaseTracker() {
                 <div className="mt-2 h-3 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow={Math.round(frac * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Response time used">
                   <div className={`h-full transition-all ${frac >= 0.8 ? "bg-red-500" : frac >= 0.5 ? "bg-saffron-500" : "bg-navy-600"}`} style={{ width: `${frac * 100}%` }} />
                 </div>
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-slate-600">
                   {t("no_action_by", { date: new Date(due).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" }), breach: tx(LADDER[c.level].onBreach) })}
                 </p>
               </div>
@@ -231,7 +280,7 @@ export function CaseTracker() {
                   <li
                     key={l.level}
                     className={`flex-1 rounded-lg px-1.5 py-2 text-center text-[10px] sm:text-xs leading-tight ${
-                      state === "now" ? "bg-navy-700 text-white font-semibold" : state === "past" ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-400"
+                      state === "now" ? "bg-navy-700 text-white font-semibold" : state === "past" ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-500"
                     }`}
                     title={tx(l.owner)}
                   >
@@ -253,7 +302,7 @@ export function CaseTracker() {
                   >
                     <ArrowUpCircle size={18} /> {t("request_escalation")}
                   </button>
-                  {!esc.ok && <p className="text-xs text-slate-500">{esc.code ? t(`esc_${esc.code}` as TKey) : esc.reason}</p>}
+                  {!esc.ok && <p className="text-xs text-slate-600">{esc.code ? t(`esc_${esc.code}` as TKey) : esc.reason}</p>}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -277,7 +326,7 @@ export function CaseTracker() {
                       {t("cancel")}
                     </button>
                   </div>
-                  <p className="text-xs text-slate-500">{t("esc_once")}</p>
+                  <p className="text-xs text-slate-600">{t("esc_once")}</p>
                 </div>
               )}
             </div>
@@ -305,7 +354,7 @@ export function CaseTracker() {
                       const order = ["sent", "received", "on_hold"].indexOf(c.bank_hold!.status);
                       const done = i <= order;
                       return (
-                        <li key={s} className={`rounded-xl p-3 text-center text-sm ${done ? (s === "on_hold" ? "bg-indiagreen-500 text-white font-semibold" : "bg-green-50 text-green-800") : "bg-slate-50 text-slate-400"}`}>
+                        <li key={s} className={`rounded-xl p-3 text-center text-sm ${done ? (s === "on_hold" ? "bg-indiagreen-500 text-white font-semibold" : "bg-green-50 text-green-800") : "bg-slate-50 text-slate-500"}`}>
                           {done ? <CheckCircle2 size={16} className="mx-auto mb-1" /> : <Loader2 size={16} className={`mx-auto mb-1 ${i === order + 1 ? "animate-spin" : ""}`} />}
                           {s === "sent" ? t("hold_sent") : s === "received" ? t("hold_received") : t("hold_on")}
                         </li>
@@ -400,7 +449,7 @@ export function CaseTracker() {
           {/* Timeline + escalation history (D1, D3) */}
           <section className="card p-5" aria-labelledby="tl-h">
             <h2 id="tl-h" className="font-semibold text-navy-900">{t("timeline")}</h2>
-            {locale !== "en-IN" && <p className="mt-1 text-xs text-slate-500">{t("server_note")}</p>}
+            {locale !== "en-IN" && <p className="mt-1 text-xs text-slate-600">{t("server_note")}</p>}
             {escalations.length > 0 && (
               <p className="mt-1 text-sm text-red-700">
                 {t("escalated_times", { n: escalations.length })}
@@ -413,7 +462,7 @@ export function CaseTracker() {
                   <p className={`text-sm ${e.action_code === "escalated" || e.action_code === "citizen_escalation" ? "font-semibold text-red-800" : "text-slate-800"}`}>
                     {e.note.replace(/ \[L\d-\d+\]$/, "")}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-600">
                     {e.actor} · {new Date(e.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" })}
                   </p>
                 </li>
@@ -428,16 +477,16 @@ export function CaseTracker() {
             <h2 id="sms-h" className="font-semibold text-navy-900 flex items-center gap-2">
               <Bell size={18} /> {t("sms_updates")}
             </h2>
-            <ul className="mt-3 space-y-2 max-h-72 overflow-auto">
+            <ul className="mt-3 space-y-2 max-h-72 overflow-auto" tabIndex={0} aria-labelledby="sms-h">
               {notes.map((n) => (
                 <li key={n.id} className="rounded-xl bg-slate-50 p-3 text-sm">
-                  <p className="flex items-center gap-1 text-xs text-slate-500 mb-1">
+                  <p className="flex items-center gap-1 text-xs text-slate-600 mb-1">
                     <MessageSquare size={12} /> {n.channel.toUpperCase()} · {new Date(n.at).toLocaleTimeString(locale)}
                   </p>
                   {n.text}
                 </li>
               ))}
-              {notes.length === 0 && <li className="text-sm text-slate-500">{t("no_messages")}</li>}
+              {notes.length === 0 && <li className="text-sm text-slate-600">{t("no_messages")}</li>}
             </ul>
           </section>
 
@@ -452,7 +501,7 @@ export function CaseTracker() {
                   <li key={s}>
                     <label className="flex items-start gap-2 text-sm cursor-pointer">
                       <input type="checkbox" className="mt-0.5" checked={checked[i]} onChange={() => setChecked((p) => p.map((v, j) => (j === i ? !v : v)))} />
-                      <span className={checked[i] ? "line-through text-slate-400" : ""}>
+                      <span className={checked[i] ? "line-through text-slate-500" : ""}>
                         {tx(s)}
                         {s.includes("Sanchar Saathi") && (
                           <>
@@ -485,12 +534,12 @@ export function CaseTracker() {
             )}
             {c.evidence.length > 0 && (
               <div className="mt-4">
-                <p className="text-xs uppercase tracking-wide text-slate-500">{t("evidence_manifest")}</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">{t("evidence_manifest")}</p>
                 <ul className="mt-2 space-y-1.5">
                   {c.evidence.map((f) => (
                     <li key={f.id} className="text-xs">
                       <p className="font-medium truncate">{f.name}</p>
-                      <p className="flex items-center gap-1 text-slate-500 font-mono break-all">
+                      <p className="flex items-center gap-1 text-slate-600 font-mono break-all">
                         <Fingerprint size={12} className="shrink-0" /> {f.sha256}
                       </p>
                     </li>

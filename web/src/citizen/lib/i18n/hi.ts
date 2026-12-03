@@ -256,6 +256,17 @@ export const hi: Dict = {
   fb_thanks: "धन्यवाद। आपकी रेटिंग से हमें सुधार करने में मदद मिलती है।",
   fb_review: "एक वरिष्ठ अधिकारी से आपके मामले की समीक्षा करने को कहा गया है।",
   hold_rejected: "बैंक पैसा रोक नहीं सका",
+  pincode: "पिनकोड (वैकल्पिक)",
+  pincode_hint: "आपकी शिकायत नज़दीकी पुलिस स्टेशन को भेजता है।",
+  info_title: "अधिकारी को आपसे और जानकारी चाहिए",
+  info_paused: "आपके जवाब देने तक केस का टाइमर रुका है। फिर बचे हुए समय से दोबारा शुरू होगा।",
+  info_reply_ph: "अपना जवाब यहाँ लिखें",
+  info_send: "जवाब भेजें",
+  info_short: "कृपया कम से कम कुछ शब्द लिखें।",
+  trend_title: "इस हफ़्ते के आम स्कैम",
+  trend_sub: "पिछले 7 दिनों में इस प्लेटफ़ॉर्म पर लोगों ने क्या रिपोर्ट किया, और सुरक्षित कैसे रहें।",
+  trend_count: "{n} रिपोर्ट",
+  trend_check: "संदिग्ध संदेश मिला? उसे जाँचें",
 };
 
 /** Fixed content keyed by the English source text. */
@@ -287,6 +298,10 @@ export const hiContent: Content = {
   "Unauthorised Access / Data Breach": "अनधिकृत पहुँच / डेटा चोरी",
   "Cryptocurrency Fraud": "क्रिप्टोकरेंसी धोखाधड़ी",
   "Other": "अन्य",
+  "Open your bank's official app to check KYC requests.": "KYC अनुरोध जाँचने के लिए अपने बैंक का आधिकारिक ऐप खोलें।",
+  "Receiving money never requires entering your UPI PIN.": "पैसे प्राप्त करने के लिए कभी भी UPI PIN डालने की ज़रूरत नहीं होती।",
+  "Verify the employer before paying any recruitment fee.": "भर्ती शुल्क देने से पहले नियोक्ता की पुष्टि करें।",
+  "Verify requests independently through official channels.": "अनुरोधों की पुष्टि हमेशा आधिकारिक माध्यमों से स्वयं करें।",
   "E-commerce / Online Shopping Fraud": "ई-कॉमर्स / ऑनलाइन शॉपिंग धोखाधड़ी",
   "Lottery / Gift Scam": "लॉटरी / उपहार स्कैम",
   "SIM Swap / OTP Fraud": "सिम स्वैप / OTP धोखाधड़ी",

@@ -18,7 +18,7 @@ export function EntityEditor({ value, onChange }: { value: Entity[]; onChange: (
   }
   return (
     <div className="space-y-2">
-      {value.length === 0 && <p className="text-sm text-slate-500">{t("no_suspects")}</p>}
+      {value.length === 0 && <p className="text-sm text-slate-600">{t("no_suspects")}</p>}
       {value.map((e, i) => (
         <div key={i} className="flex gap-2">
           <select
@@ -43,7 +43,7 @@ export function EntityEditor({ value, onChange }: { value: Entity[]; onChange: (
             type="button"
             onClick={() => onChange(value.filter((_, j) => j !== i))}
             aria-label={`${t("remove")} ${e.value}`}
-            className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
+            className="p-2 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600"
           >
             <Trash2 size={16} />
           </button>
