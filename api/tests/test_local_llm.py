@@ -140,3 +140,22 @@ def test_reply_language_defaults_to_english():
     assert language.reply_instruction("எனக்கு ஒரு மோசடி அழைப்பு") == "English"
     assert language.reply_instruction("मला फोन आला आहे") == "Marathi"
     assert "Hinglish" in language.reply_instruction("mera paisa kat gaya, maine OTP diya tha")
+
+
+@pytest.mark.parametrize("model_result", [None, ["unexpected"], {"risk": "high", "explanation": 5}])
+def test_checker_uses_rules_for_malformed_ai_response(client, monkeypatch, model_result):
+    monkeypatch.setattr(scam_check.llm, "structured", lambda *args, **kwargs: model_result)
+    response = client.post("/checker/check", json={"text": "Share your OTP immediately."})
+    assert response.status_code == 200
+    assert response.json()["verdict"] == "suspicious"
+    assert any("OTP" in reason for reason in response.json()["reasons"])
+
+
+def test_checker_uses_rules_for_invalid_ai_json(client, monkeypatch):
+    def invalid_json(*args, **kwargs):
+        return json.loads("{")
+
+    monkeypatch.setattr(scam_check.llm, "structured", invalid_json)
+    response = client.post("/checker/check", json={"text": "Share your OTP immediately."})
+    assert response.status_code == 200
+    assert response.json()["verdict"] == "suspicious"

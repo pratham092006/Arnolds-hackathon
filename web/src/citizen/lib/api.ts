@@ -523,7 +523,9 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
     reasons: string[];
     identifiers: { type: EntityType; value: string; verdict: "safe" | "suspicious" | "reported_scam"; report_count: number; reasons: string[] }[];
     ai?: AiCheck | null;
-  }>("/checker/check", { method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER });
+  }>("/checker/check", {
+    method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER, signal: AbortSignal.timeout(25_000),
+  });
   const v = (x: string): Verdict => (x === "reported_scam" ? "reported" : (x as Verdict));
   // Per-identifier reasons come back prefixed with "<value>: "; the rest are message-level signals.
   const prefixed = (s: string) => r.identifiers.some((i) => s.startsWith(`${i.value}: `));

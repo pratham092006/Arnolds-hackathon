@@ -2,9 +2,9 @@
 change here is a contract change: tell the front-end owners."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.enums import ActionCode, EntityType, Role, Status, Verdict
 from app.validation import DatabaseId
@@ -306,6 +306,21 @@ class CheckResponse(BaseModel):
     reasons: list[str]
     identifiers: list[IdentifierVerdict]
     ai: AiCheck | None = None  # None when no AI backend was reachable
+
+
+class ScamAssistantRequest(BaseModel):
+    screen_text: str = Field(default="", max_length=2900)
+    messages: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+    ] = Field(min_length=1, max_length=5)
+    previous_question: str = Field(default="", max_length=250)
+
+
+class ScamAssistantResponse(BaseModel):
+    verdict: Verdict
+    reasons: list[str]
+    guidance: str
+    question: str
 
 
 # ---------------------------------------------------------------- admin / demo

@@ -1,6 +1,8 @@
 """C1 scam checker, AI layer: judge a pasted message and explain why, in the user's language."""
 
+import json
 import logging
+from xml.sax.saxutils import escape
 
 from app.ai import language, llm
 
@@ -44,13 +46,16 @@ def assess(text: str) -> dict | None:
         result = llm.structured(
             "scam-check-v1",
             f"{SCAM_CHECK_SYSTEM}\n- Write the explanation in {language.reply_instruction(text)}.",
-            f"<message>\n{text}\n</message>",
+            f"<message>\n{escape(text)}\n</message>",
             SCAM_CHECK_SCHEMA, max_tokens=400, meta=meta,
         )
-    except llm.LLMUnavailable as e:
-        log.warning("AI scam check unavailable, rules only: %s", e)
+    except (llm.LLMUnavailable, json.JSONDecodeError):
+        log.info("AI scam check unavailable, using rule and registry checks")
         return None
-    if result.get("risk") not in RISKS or not result.get("explanation"):
+    if not isinstance(result, dict) or result.get("risk") not in RISKS:
         return None
-    return {"risk": result["risk"], "explanation": result["explanation"],
+    explanation = result.get("explanation")
+    if not isinstance(explanation, str) or not explanation.strip():
+        return None
+    return {"risk": result["risk"], "explanation": explanation.strip(),
             "model": meta.get("backend", "unknown")}

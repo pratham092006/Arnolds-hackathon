@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, Search, Siren } from "lucide-react";
+import { ArrowRight, ClipboardList, Loader2, Search, Siren } from "lucide-react";
 import { useApp } from "@/citizen/components/Providers";
 import { getComplaint, listMyComplaints } from "@/citizen/lib/api";
 import { LADDER } from "@/citizen/lib/sla";
@@ -38,8 +38,13 @@ export default function TrackPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
-      <h1 className="text-2xl sm:text-3xl font-bold text-navy-900">{t("track_title")}</h1>
-      <p className="mt-2 text-slate-600">{t("track_sub")}</p>
+      <div className="page-intro">
+        <span className="page-intro-icon page-intro-icon-track"><ClipboardList size={21} aria-hidden /></span>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-portal-ink sm:text-3xl">{t("track_title")}</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">{t("track_sub")}</p>
+        </div>
+      </div>
 
       <form onSubmit={go} className="mt-6 card p-4 sm:p-5 flex flex-col sm:flex-row gap-3">
         <label className="flex-1">

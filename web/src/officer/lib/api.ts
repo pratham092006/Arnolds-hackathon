@@ -227,11 +227,31 @@ export const api = {
 };
 
 /** Evidence files need the auth header, so fetch them and open as a blob URL. */
-export async function openEvidence(as: number, id: number): Promise<void> {
+export async function openEvidence(as: number, id: number, filename?: string | null): Promise<void> {
   if (!BASE) return;
   const res = await fetch(`${BASE}/evidence/${id}/file`, { headers: await staffHeaders(as) });
   if (!res.ok) throw new ApiError(res.status, res.status === 409 ? "Integrity check failed: file changed" : "Could not open file");
-  const url = URL.createObjectURL(await res.blob());
+  const file = await res.blob();
+  const bridge = (window as Window & {
+    CyberSurakshaEvidence?: { postMessage(message: string): void };
+  }).CyberSurakshaEvidence;
+  if (bridge) {
+    return new Promise<void>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not open the file."));
+      reader.onload = () => {
+        const data = String(reader.result).split(",", 2)[1];
+        bridge.postMessage(JSON.stringify({
+          filename: filename || `evidence-${id}`,
+          mime: file.type,
+          data,
+        }));
+        resolve();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  const url = URL.createObjectURL(file);
   window.open(url, "_blank", "noopener");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
