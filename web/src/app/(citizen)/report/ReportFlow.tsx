@@ -7,11 +7,11 @@ import { useApp } from "@/citizen/components/Providers";
 import { VoiceButton } from "@/citizen/components/VoiceButton";
 import { GoldenHourBanner } from "@/citizen/components/GoldenHourBanner";
 import { EvidenceUploader } from "@/citizen/components/EvidenceUploader";
-import { EntityEditor, ENTITY_LABEL } from "@/citizen/components/EntityEditor";
+import { EntityEditor, entityKey } from "@/citizen/components/EntityEditor";
 import { classify, createComplaint, extractFromText } from "@/citizen/lib/api";
 import { BANKS, CATEGORIES, FINANCIAL_CATEGORY, STATES } from "@/citizen/lib/categories";
 import { isGoldenHour } from "@/citizen/lib/sla";
-import { LANGS } from "@/citizen/lib/i18n";
+import { LANGS, type TKey } from "@/citizen/lib/i18n";
 import type { Classification, Entity, EvidenceFile } from "@/citizen/lib/types";
 
 type Step = "story" | "category" | "money" | "amount" | "bank" | "evidence" | "suspect" | "you" | "review";
@@ -69,17 +69,17 @@ function toLocalInput(iso: string) {
 }
 
 function qualityOf(d: Draft) {
-  const items: { ok: boolean; pts: number; hint: string }[] = [
-    { ok: d.story.trim().length >= 40, pts: 20, hint: "Describe what happened in a bit more detail" },
-    { ok: !!d.subcategory, pts: 10, hint: "Confirm the crime category" },
-    { ok: d.suspect.some((s) => s.value.trim()), pts: 20, hint: "Add the scammer's phone number, UPI ID or link" },
-    { ok: d.evidence.length > 0, pts: 15, hint: "Upload a screenshot as evidence" },
-    { ok: /^[6-9]\d{9}$/.test(d.phone), pts: 10, hint: "Add a valid 10-digit mobile number" },
+  const items: { ok: boolean; pts: number; hint: TKey }[] = [
+    { ok: d.story.trim().length >= 40, pts: 20, hint: "hint_story" },
+    { ok: !!d.subcategory, pts: 10, hint: "hint_category" },
+    { ok: d.suspect.some((s) => s.value.trim()), pts: 20, hint: "hint_suspect" },
+    { ok: d.evidence.length > 0, pts: 15, hint: "hint_evidence" },
+    { ok: /^[6-9]\d{9}$/.test(d.phone), pts: 10, hint: "hint_phone" },
   ];
   if (d.lostMoney) {
     items.push(
-      { ok: Number(d.amount) > 0, pts: 10, hint: "Add the amount lost" },
-      { ok: !!d.utr.trim(), pts: 15, hint: "Add the transaction ID (UTR) to speed up the bank hold" },
+      { ok: Number(d.amount) > 0, pts: 10, hint: "hint_amount" },
+      { ok: !!d.utr.trim(), pts: 15, hint: "hint_utr" },
     );
   }
   const total = items.reduce((a, b) => a + b.pts, 0);
@@ -93,7 +93,7 @@ function mergeEntities(a: Entity[], b: Entity[]) {
 }
 
 export function ReportFlow() {
-  const { t, prefs } = useApp();
+  const { t, tx, prefs, locale } = useApp();
   const router = useRouter();
   const params = useSearchParams();
   const [d, setD] = useState<Draft>(() => ({ ...EMPTY, lostMoney: params.get("lost") === "1" ? true : null }));
@@ -146,7 +146,7 @@ export function ReportFlow() {
 
   async function submitStory() {
     if (d.story.trim().length < 10) {
-      setError("Please tell us a little more about what happened.");
+      setError(t("err_story_short"));
       return;
     }
     setBusy(true);
@@ -166,7 +166,7 @@ export function ReportFlow() {
       setD(next);
       go("category");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not analyse the story");
+      setError(e instanceof Error ? e.message : t("err_analyse"));
     } finally {
       setBusy(false);
     }
@@ -214,7 +214,7 @@ export function ReportFlow() {
       }
       router.push(`/track/${c.ack_no}?new=1`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Submission failed");
+      setError(e instanceof Error ? e.message : t("err_submit"));
       setBusy(false);
     }
   }
@@ -225,19 +225,19 @@ export function ReportFlow() {
       case "story":
         return d.story;
       case "category":
-        return `${d.subcategory} (${d.category})`;
+        return `${tx(d.subcategory)} (${tx(d.category)})`;
       case "money":
         return d.lostMoney ? t("yes") : t("no");
       case "amount":
-        return `₹${Number(d.amount || 0).toLocaleString("en-IN")} · ${d.txnTime ? new Date(d.txnTime).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "time not given"}`;
+        return `₹${Number(d.amount || 0).toLocaleString("en-IN")} · ${d.txnTime ? new Date(d.txnTime).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : t("time_not_given")}`;
       case "bank":
-        return [d.bank || "Bank not given", d.utr && `UTR ${d.utr}`].filter(Boolean).join(" · ");
+        return [d.bank ? tx(d.bank) : t("bank_not_given"), d.utr && `UTR ${d.utr}`].filter(Boolean).join(" · ");
       case "evidence":
-        return d.evidence.length ? `${d.evidence.length} file(s) uploaded and hashed` : "No files";
+        return d.evidence.length ? t("files_uploaded", { n: d.evidence.length }) : t("no_files");
       case "suspect":
-        return d.suspect.filter((x) => x.value).map((x) => `${ENTITY_LABEL[x.type]}: ${x.value}`).join(", ") || "None";
+        return d.suspect.filter((x) => x.value).map((x) => `${t(entityKey(x.type))}: ${x.value}`).join(", ") || t("none");
       case "you":
-        return `${d.name || "Name not given"} · ${d.phone} · ${d.district}, ${d.state}`;
+        return `${d.name || t("name_not_given")} · ${d.phone} · ${d.district}, ${d.state}`;
       default:
         return null;
     }
@@ -270,7 +270,7 @@ export function ReportFlow() {
               rows={5}
               value={d.story}
               onChange={(e) => patch({ story: e.target.value })}
-              placeholder="Example: I got a call from someone saying they were from SBI. They said my KYC would expire and sent a link. I entered the OTP and ₹40,000 was taken through UPI."
+              placeholder={t("story_placeholder")}
               className={input}
               aria-label={questions.story}
             />
@@ -295,10 +295,10 @@ export function ReportFlow() {
             {c && (
               <div className="rounded-xl bg-navy-50 border border-navy-100 p-4">
                 <p className="flex items-center gap-2 text-sm text-navy-700">
-                  <Sparkles size={16} aria-hidden /> AI suggestion
+                  <Sparkles size={16} aria-hidden /> {t("ai_suggestion")}
                 </p>
-                <p className="mt-1 text-lg font-semibold text-navy-900">{c.subcategory}</p>
-                <p className="text-sm text-slate-600">{c.category}</p>
+                <p className="mt-1 text-lg font-semibold text-navy-900">{tx(c.subcategory)}</p>
+                <p className="text-sm text-slate-600">{tx(c.category)}</p>
                 <div className="mt-3 flex items-center gap-2">
                   <div className="h-2 flex-1 rounded-full bg-white overflow-hidden" aria-hidden>
                     <div
@@ -310,7 +310,7 @@ export function ReportFlow() {
                     {Math.round(c.confidence * 100)}% {t("confidence")}
                   </span>
                 </div>
-                {c.reasons.length > 0 && <p className="mt-2 text-xs text-slate-500">Why: {c.reasons.join(" · ")}</p>}
+                {c.reasons.length > 0 && <p className="mt-2 text-xs text-slate-500">{t("why")}: {c.reasons.join(" · ")}</p>}
               </div>
             )}
             <details className="rounded-xl border border-slate-200 bg-white p-3" open={!c || c.confidence < 0.5}>
@@ -319,25 +319,29 @@ export function ReportFlow() {
               </summary>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <select
-                  aria-label="Category"
+                  aria-label={t("category")}
                   value={d.category}
                   onChange={(e) => patch({ category: e.target.value, subcategory: CATEGORIES[e.target.value][0] })}
                   className={input}
                 >
                   {Object.keys(CATEGORIES).map((k) => (
-                    <option key={k}>{k}</option>
+                    <option key={k} value={k}>
+                      {tx(k)}
+                    </option>
                   ))}
                 </select>
-                <select aria-label="Subcategory" value={d.subcategory} onChange={(e) => patch({ subcategory: e.target.value })} className={input}>
+                <select aria-label={t("subcategory")} value={d.subcategory} onChange={(e) => patch({ subcategory: e.target.value })} className={input}>
                   {subs.map((k) => (
-                    <option key={k}>{k}</option>
+                    <option key={k} value={k}>
+                      {tx(k)}
+                    </option>
                   ))}
                 </select>
               </div>
             </details>
             <div className="flex justify-end">
               <button onClick={() => advance("category")} className={primary}>
-                <CheckCircle2 size={18} /> Looks right
+                <CheckCircle2 size={18} /> {t("looks_right")}
               </button>
             </div>
           </div>
@@ -372,15 +376,15 @@ export function ReportFlow() {
 
       case "amount": {
         const chips: [string, number][] = [
-          ["Just now", 5],
-          ["< 1 hour ago", 40],
-          ["Few hours ago", 4 * 60],
-          ["Yesterday", 26 * 60],
+          [t("chip_now"), 5],
+          [t("chip_hour"), 40],
+          [t("chip_hours"), 4 * 60],
+          [t("chip_yesterday"), 26 * 60],
         ];
         return (
           <div className="space-y-3">
             <label className="block">
-              <span className="text-sm font-medium">Amount lost (₹)</span>
+              <span className="text-sm font-medium">{t("amount_lost")}</span>
               <input
                 inputMode="numeric"
                 value={d.amount}
@@ -390,7 +394,7 @@ export function ReportFlow() {
               />
             </label>
             <div>
-              <span className="text-sm font-medium">When did the money leave your account?</span>
+              <span className="text-sm font-medium">{t("when_money_left")}</span>
               <div className="mt-1 flex flex-wrap gap-2">
                 {chips.map(([label, mins]) => (
                   <button
@@ -405,7 +409,7 @@ export function ReportFlow() {
               </div>
               <input
                 type="datetime-local"
-                aria-label="Transaction date and time"
+                aria-label={t("txn_datetime")}
                 value={toLocalInput(d.txnTime)}
                 max={toLocalInput(new Date().toISOString())}
                 onChange={(e) => patch({ txnTime: e.target.value ? new Date(e.target.value).toISOString() : "" })}
@@ -424,16 +428,18 @@ export function ReportFlow() {
       case "bank":
         return (
           <div className="space-y-3">
-            <select aria-label="Bank" value={d.bank} onChange={(e) => patch({ bank: e.target.value })} className={input}>
-              <option value="">Select your bank</option>
+            <select aria-label={t("step_bank")} value={d.bank} onChange={(e) => patch({ bank: e.target.value })} className={input}>
+              <option value="">{t("select_bank")}</option>
               {BANKS.map((b) => (
-                <option key={b}>{b}</option>
+                <option key={b} value={b}>
+                  {tx(b)}
+                </option>
               ))}
             </select>
             <label className="block">
-              <span className="text-sm font-medium">Transaction ID / UTR (optional, but it speeds up the bank hold)</span>
+              <span className="text-sm font-medium">{t("utr_optional")}</span>
               <input value={d.utr} onChange={(e) => patch({ utr: e.target.value.toUpperCase() })} placeholder="e.g. 433812765409" className={`${input} mt-1 font-mono`} />
-              <span className="text-xs text-slate-500">It&apos;s on your UPI app receipt or bank SMS. We can also read it from a screenshot in the next step.</span>
+              <span className="text-xs text-slate-500">{t("utr_help")}</span>
             </label>
             <div className="flex justify-end">
               <button onClick={() => advance("bank")} className={primary}>
@@ -468,7 +474,7 @@ export function ReportFlow() {
             <EntityEditor value={d.suspect} onChange={(v) => patch({ suspect: v })} />
             {d.lostMoney && (
               <label className="block">
-                <span className="text-sm font-medium">Transaction ID / UTR</span>
+                <span className="text-sm font-medium">{t("ent_txn_id")}</span>
                 <input value={d.utr} onChange={(e) => patch({ utr: e.target.value.toUpperCase() })} className={`${input} mt-1 font-mono`} />
               </label>
             )}
@@ -487,7 +493,7 @@ export function ReportFlow() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!/^[6-9]\d{9}$/.test(d.phone)) {
-                setError("Enter a valid 10-digit mobile number.");
+                setError(t("err_mobile"));
                 return;
               }
               advance("you");
@@ -495,23 +501,23 @@ export function ReportFlow() {
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="text-sm font-medium">Full name</span>
+                <span className="text-sm font-medium">{t("full_name")}</span>
                 <input value={d.name} onChange={(e) => patch({ name: e.target.value })} autoComplete="name" className={`${input} mt-1`} />
               </label>
               <label className="block">
-                <span className="text-sm font-medium">Mobile number</span>
+                <span className="text-sm font-medium">{t("mobile")}</span>
                 <input
                   value={d.phone}
                   onChange={(e) => patch({ phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
                   inputMode="tel"
                   autoComplete="tel-national"
-                  placeholder="10-digit mobile"
+                  placeholder={t("mobile_placeholder")}
                   className={`${input} mt-1`}
                   required
                 />
               </label>
               <label className="block">
-                <span className="text-sm font-medium">State</span>
+                <span className="text-sm font-medium">{t("state")}</span>
                 <select value={d.state} onChange={(e) => patch({ state: e.target.value, district: STATES[e.target.value][0] })} className={`${input} mt-1`}>
                   {Object.keys(STATES).map((s) => (
                     <option key={s}>{s}</option>
@@ -519,7 +525,7 @@ export function ReportFlow() {
                 </select>
               </label>
               <label className="block">
-                <span className="text-sm font-medium">District</span>
+                <span className="text-sm font-medium">{t("district")}</span>
                 <select value={d.district} onChange={(e) => patch({ district: e.target.value })} className={`${input} mt-1`}>
                   {(STATES[d.state] ?? []).map((s) => (
                     <option key={s}>{s}</option>
@@ -527,7 +533,7 @@ export function ReportFlow() {
                 </select>
               </label>
             </div>
-            <p className="text-xs text-slate-500">An OTP will verify this number before the complaint is registered. (Simulated in this prototype.)</p>
+            <p className="text-xs text-slate-500">{t("otp_note")}</p>
             <div className="flex justify-end">
               <button type="submit" className={primary}>
                 {t("next")}
@@ -541,7 +547,7 @@ export function ReportFlow() {
           <div className="space-y-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex items-center justify-between">
-                <p className="font-semibold">Complaint strength</p>
+                <p className="font-semibold">{t("complaint_strength")}</p>
                 <p className={`text-2xl font-bold tabular-nums ${quality.score >= 80 ? "text-indiagreen-600" : quality.score >= 50 ? "text-saffron-600" : "text-red-600"}`}>
                   {quality.score}%
                 </p>
@@ -555,11 +561,11 @@ export function ReportFlow() {
               {quality.missing.length > 0 ? (
                 <ul className="mt-3 space-y-1 text-sm text-slate-600">
                   {quality.missing.map((m) => (
-                    <li key={m}>• {m}</li>
+                    <li key={m}>• {t(m)}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-sm text-indiagreen-600">Everything investigators need is here.</p>
+                <p className="mt-3 text-sm text-indiagreen-600">{t("all_good")}</p>
               )}
             </div>
             <dl className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 text-sm">
@@ -567,20 +573,21 @@ export function ReportFlow() {
                 .filter((s) => s !== "review")
                 .map((s) => (
                   <div key={s} className="p-3 flex gap-3">
-                    <dt className="w-28 shrink-0 text-slate-500 capitalize">{s === "you" ? "Your details" : s}</dt>
+                    <dt className="w-28 shrink-0 text-slate-500">{t(`step_${s}` as TKey)}</dt>
                     <dd className="flex-1 min-w-0 break-words">{answerFor(s)}</dd>
                     <button onClick={() => go(s)} className="text-navy-700 hover:underline text-xs shrink-0">
-                      Edit
+                      {t("edit")}
                     </button>
                   </div>
                 ))}
             </dl>
             <label className="flex items-start gap-2 text-sm text-slate-600">
-              <input type="checkbox" defaultChecked className="mt-1" />I confirm the information is true to the best of my knowledge.
+              <input type="checkbox" defaultChecked className="mt-1" />
+              {t("confirm_true")}
             </label>
             <button onClick={submit} disabled={busy} className={`${primary} w-full text-lg ${golden ? "bg-red-600 hover:bg-red-700" : ""}`}>
               {busy ? <Loader2 className="animate-spin" /> : <Send size={18} />}
-              {golden ? "Submit and alert my bank" : t("submit")}
+              {golden ? t("submit_alert_bank") : t("submit")}
             </button>
           </div>
         );
@@ -601,7 +608,7 @@ export function ReportFlow() {
 
       {resume && step === "story" && !d.story && (
         <div className="card p-4 mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
-          <p className="flex-1 text-sm">You have an unfinished complaint. Continue where you left off?</p>
+          <p className="flex-1 text-sm">{t("resume_prompt")}</p>
           <div className="flex gap-2">
             <button
               onClick={() => {
@@ -611,7 +618,7 @@ export function ReportFlow() {
               }}
               className="rounded-lg bg-navy-700 text-white px-3 py-2 text-sm font-semibold"
             >
-              Resume
+              {t("resume")}
             </button>
             <button
               onClick={() => {
@@ -620,7 +627,7 @@ export function ReportFlow() {
               }}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
-              Start new
+              {t("start_new")}
             </button>
           </div>
         </div>
@@ -637,7 +644,7 @@ export function ReportFlow() {
           <li key={s} className="space-y-2">
             <BotBubble>{questions[s]}</BotBubble>
             <div className="flex justify-end gap-2 items-end">
-              <button onClick={() => go(s)} className="text-xs text-slate-400 hover:text-navy-700" aria-label={`Edit answer: ${questions[s]}`}>
+              <button onClick={() => go(s)} className="text-xs text-slate-400 hover:text-navy-700" aria-label={`${t("edit_answer")}: ${questions[s]}`}>
                 <Pencil size={12} />
               </button>
               <div className="bubble-in max-w-[85%] rounded-2xl rounded-br-sm bg-navy-700 text-white px-4 py-2.5 text-sm whitespace-pre-wrap break-words">

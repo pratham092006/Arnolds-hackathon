@@ -11,9 +11,7 @@ export function Footer() {
       <div className="mx-auto max-w-6xl px-4 py-8 grid gap-6 sm:grid-cols-3 text-sm text-slate-600">
         <div>
           <p className="font-semibold text-navy-900">{t("app_name")} 2.0</p>
-          <p className="mt-1">
-            A concept upgrade of cybercrime.gov.in for Shubharambh Hackathon 2026. Not an official government service.
-          </p>
+          <p className="mt-1">{t("footer_about")}</p>
         </div>
         <div className="flex flex-col gap-1">
           <Link href="/report" className="hover:underline">{t("nav_report")}</Link>
@@ -29,12 +27,12 @@ export function Footer() {
               onChange={(e) => setDemo({ ...demo, enabled: e.target.checked })}
             />
             <span>
-              <b>{t("demo_mode")}</b>: 1 SLA hour = {demo.secondsPerHour}s
+              <b>{t("demo_mode")}</b>: {t("demo_scale", { n: demo.secondsPerHour })}
             </span>
           </label>
           {demo.enabled && (
             <label className="flex items-center gap-2">
-              <span className="text-xs">Seconds per hour</span>
+              <span className="text-xs">{t("seconds_per_hour")}</span>
               <input
                 type="range"
                 min={5}
@@ -44,7 +42,7 @@ export function Footer() {
               />
             </label>
           )}
-          <p className="text-xs">Data source: {USING_MOCK ? "in-browser mock" : "live API"}</p>
+          <p className="text-xs">{t("data_source")}: {USING_MOCK ? t("source_mock") : t("source_live")}</p>
         </div>
       </div>
     </footer>

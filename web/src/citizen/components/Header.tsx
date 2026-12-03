@@ -23,14 +23,14 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
       <a href="#main" className="sr-only-focusable bg-saffron-500 text-white px-3 py-2 absolute left-2 top-2 rounded">
-        Skip to content
+        {t("skip_content")}
       </a>
       <div className="tricolor h-1 w-full" aria-hidden />
       <div className="bg-navy-900 text-white text-xs">
         <div className="mx-auto max-w-6xl px-4 py-1.5 flex items-center justify-between gap-3">
-          <span className="truncate">Government of India · Ministry of Home Affairs · I4C (concept prototype)</span>
+          <span className="truncate">{t("gov_strip")}</span>
           <div className="flex items-center gap-3 shrink-0">
-            <label className="sr-only" htmlFor="lang">Language</label>
+            <label className="sr-only" htmlFor="lang">{t("language")}</label>
             <select
               id="lang"
               value={prefs.lang}
@@ -108,7 +108,7 @@ export function Header() {
           <button
             className="md:hidden p-2 rounded-lg hover:bg-slate-100"
             onClick={() => setMenuOpen((v) => !v)}
-            aria-label="Menu"
+            aria-label={t("menu")}
             aria-expanded={menuOpen}
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}

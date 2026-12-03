@@ -10,15 +10,17 @@ import {
 import { canCitizenEscalate, getComplaint, getNotifications, requestCallback, requestEscalation, USING_MOCK } from "@/citizen/lib/api";
 import { formatDuration, LADDER } from "@/citizen/lib/sla";
 import { PREVENTION_TIPS } from "@/citizen/lib/categories";
-import { ENTITY_LABEL } from "@/citizen/components/EntityEditor";
+import { entityKey } from "@/citizen/components/EntityEditor";
 import type { CaseEvent, Complaint, Notification, Status } from "@/citizen/lib/types";
+import { useApp } from "@/citizen/components/Providers";
+import type { TKey } from "@/citizen/lib/i18n";
 
-const STAGES: { key: Status; label: string }[] = [
-  { key: "submitted", label: "Submitted" },
-  { key: "assigned", label: "Assigned" },
-  { key: "under_investigation", label: "Under investigation" },
-  { key: "action_taken", label: "Action taken" },
-  { key: "closed", label: "Closed" },
+const STAGES: { key: Status; label: TKey }[] = [
+  { key: "submitted", label: "stage_submitted" },
+  { key: "assigned", label: "stage_assigned" },
+  { key: "under_investigation", label: "stage_under_investigation" },
+  { key: "action_taken", label: "stage_action_taken" },
+  { key: "closed", label: "stage_closed" },
 ];
 
 const SAFETY = [
@@ -48,6 +50,7 @@ function eventIcon(e: CaseEvent) {
 }
 
 export function CaseTracker() {
+  const { t, tx, locale } = useApp();
   const { ack } = useParams<{ ack: string }>();
   const isNew = useSearchParams().get("new") === "1";
   const [c, setC] = useState<Complaint | null | undefined>(undefined);
@@ -86,8 +89,8 @@ export function CaseTracker() {
   if (c === null)
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <p className="text-lg font-semibold">Complaint {ack} not found</p>
-        <Link href="/track" className="mt-4 inline-block text-navy-700 underline">Try another number</Link>
+        <p className="text-lg font-semibold">{t("not_found", { ack })}</p>
+        <Link href="/track" className="mt-4 inline-block text-navy-700 underline">{t("try_another")}</Link>
       </div>
     );
 
@@ -103,7 +106,7 @@ export function CaseTracker() {
 
   async function doEscalate() {
     if (reason.trim().length < 5) {
-      setErr("Please give a short reason.");
+      setErr(t("esc_reason_short"));
       return;
     }
     setBusy(true);
@@ -114,7 +117,7 @@ export function CaseTracker() {
       setReason("");
       refresh();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not escalate");
+      setErr(e instanceof Error ? e.message : t("esc_failed"));
     } finally {
       setBusy(false);
     }
@@ -126,10 +129,8 @@ export function CaseTracker() {
         <div className="card border-green-200 bg-green-50 p-4 sm:p-5 flex gap-3" role="status">
           <CheckCircle2 className="text-indiagreen-600 shrink-0" />
           <div>
-            <p className="font-semibold text-green-900">Complaint registered</p>
-            <p className="text-sm text-green-900">
-              Save your acknowledgement number. We have also sent it by SMS. You can track your case here any time.
-            </p>
+            <p className="font-semibold text-green-900">{t("registered_title")}</p>
+            <p className="text-sm text-green-900">{t("registered_body")}</p>
           </div>
         </div>
       )}
@@ -137,7 +138,7 @@ export function CaseTracker() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-slate-500">Acknowledgement number</p>
+          <p className="text-sm text-slate-500">{t("ack_label")}</p>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl sm:text-3xl font-bold font-mono text-navy-900">{c.ack_no}</h1>
             <button
@@ -147,18 +148,18 @@ export function CaseTracker() {
                 setTimeout(() => setCopied(false), 1500);
               }}
               className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-              aria-label="Copy acknowledgement number"
+              aria-label={t("copy_ack")}
             >
               {copied ? <CheckCircle2 size={18} className="text-indiagreen-600" /> : <Copy size={18} />}
             </button>
           </div>
           <p className="text-slate-600 mt-1">
-            {c.subcategory} · filed {new Date(c.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+            {tx(c.subcategory)} · {t("filed_on", { date: new Date(c.created_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) })}
           </p>
         </div>
         {c.golden_hour && (
           <span className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-full bg-red-600 text-white px-3 py-1.5 text-sm font-semibold">
-            <Siren size={16} /> Golden Hour priority
+            <Siren size={16} /> {t("gh_priority")}
           </span>
         )}
       </div>
@@ -172,7 +173,7 @@ export function CaseTracker() {
               <span className={`grid place-items-center h-8 w-8 rounded-full ${done ? "bg-navy-700 text-white" : "bg-slate-100 text-slate-400"}`}>
                 {done ? <CheckCircle2 size={16} /> : <Circle size={14} />}
               </span>
-              <span className={`text-[11px] sm:text-xs leading-tight ${done ? "text-navy-900 font-medium" : "text-slate-400"}`}>{s.label}</span>
+              <span className={`text-[11px] sm:text-xs leading-tight ${done ? "text-navy-900 font-medium" : "text-slate-400"}`}>{t(s.label)}</span>
             </li>
           );
         })}
@@ -187,33 +188,33 @@ export function CaseTracker() {
                 <Building2 size={22} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Currently with ({LADDER[c.level].short})</p>
+                <p className="text-xs uppercase tracking-wide text-slate-500">{t("currently_with", { level: LADDER[c.level].short })}</p>
                 <h2 id="owner-h" className="text-lg font-semibold text-navy-900">{c.owner}</h2>
               </div>
             </div>
             {monitoring ? (
-              <p className="mt-4 text-sm text-slate-600">Your case is under national monitoring by I4C and counts on the public transparency dashboard.</p>
+              <p className="mt-4 text-sm text-slate-600">{t("monitoring_note")}</p>
             ) : (
               <div className="mt-4">
                 <div className="flex items-end justify-between">
                   <p className="text-sm text-slate-600 flex items-center gap-1.5">
-                    <Timer size={16} /> Time left to take action
+                    <Timer size={16} /> {t("time_left")}
                   </p>
                   <p className={`text-2xl font-bold tabular-nums ${frac >= 0.8 ? "text-red-600" : frac >= 0.5 ? "text-saffron-600" : "text-navy-900"}`} aria-live="off">
-                    {left > 0 ? formatDuration(left) : "Escalating…"}
+                    {left > 0 ? formatDuration(left) : t("escalating")}
                   </p>
                 </div>
                 <div className="mt-2 h-3 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow={Math.round(frac * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Response time used">
                   <div className={`h-full transition-all ${frac >= 0.8 ? "bg-red-500" : frac >= 0.5 ? "bg-saffron-500" : "bg-navy-600"}`} style={{ width: `${frac * 100}%` }} />
                 </div>
                 <p className="mt-2 text-xs text-slate-500">
-                  If there is no action by {new Date(due).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "medium" })}, {LADDER[c.level].onBreach.toLowerCase()} automatically.
+                  {t("no_action_by", { date: new Date(due).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" }), breach: tx(LADDER[c.level].onBreach) })}
                 </p>
               </div>
             )}
 
             {/* Escalation ladder */}
-            <ol className="mt-5 flex items-stretch gap-1" aria-label="Escalation ladder">
+            <ol className="mt-5 flex items-stretch gap-1" aria-label={t("escalation_ladder")}>
               {LADDER.map((l) => {
                 const state = l.level < c.level ? "past" : l.level === c.level ? "now" : "next";
                 return (
@@ -222,10 +223,10 @@ export function CaseTracker() {
                     className={`flex-1 rounded-lg px-1.5 py-2 text-center text-[10px] sm:text-xs leading-tight ${
                       state === "now" ? "bg-navy-700 text-white font-semibold" : state === "past" ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-400"
                     }`}
-                    title={l.owner}
+                    title={tx(l.owner)}
                   >
                     <span className="block font-bold">{l.short}</span>
-                    {l.owner.replace("Station ", "").replace(", Ministry of Home Affairs", "").split(" (")[0]}
+                    {l.level === 4 ? "I4C" : tx(l.owner).split(" (")[0]}
                   </li>
                 );
               })}
@@ -240,33 +241,33 @@ export function CaseTracker() {
                     disabled={!esc.ok}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-red-600 text-red-700 px-4 py-2 font-semibold hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <ArrowUpCircle size={18} /> Request escalation
+                    <ArrowUpCircle size={18} /> {t("request_escalation")}
                   </button>
-                  {!esc.ok && <p className="text-xs text-slate-500">{esc.reason}</p>}
+                  {!esc.ok && <p className="text-xs text-slate-500">{esc.code ? t(`esc_${esc.code}` as TKey) : esc.reason}</p>}
                 </div>
               ) : (
                 <div className="space-y-2">
                   <label className="block text-sm font-medium" htmlFor="esc-reason">
-                    Why do you want to escalate to {LADDER[Math.min(4, c.level + 1)].owner}?
+                    {t("esc_why", { owner: tx(LADDER[Math.min(4, c.level + 1)].owner) })}
                   </label>
                   <textarea
                     id="esc-reason"
                     rows={2}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g. No one has contacted me and the scammer is still calling"
+                    placeholder={t("esc_placeholder")}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2"
                   />
                   {err && <p className="text-sm text-red-700">{err}</p>}
                   <div className="flex gap-2">
                     <button onClick={doEscalate} disabled={busy} className="rounded-xl bg-red-600 text-white px-4 py-2 font-semibold hover:bg-red-700">
-                      {busy ? "Escalating…" : "Escalate now"}
+                      {busy ? t("escalating") : t("esc_now")}
                     </button>
                     <button onClick={() => setEscOpen(false)} className="rounded-xl border border-slate-300 px-4 py-2">
-                      Cancel
+                      {t("cancel")}
                     </button>
                   </div>
-                  <p className="text-xs text-slate-500">You can do this once per level.</p>
+                  <p className="text-xs text-slate-500">{t("esc_once")}</p>
                 </div>
               )}
             </div>
@@ -276,12 +277,12 @@ export function CaseTracker() {
           {c.golden_hour && (
             <section className="card p-5 border-red-200" aria-labelledby="gh-h">
               <h2 id="gh-h" className="font-semibold text-red-700 flex items-center gap-2">
-                <Siren size={18} /> Golden Hour actions
+                <Siren size={18} /> {t("gh_actions")}
               </h2>
               {c.bank_hold && (
                 <div className="mt-4">
                   <p className="text-sm text-slate-600">
-                    Bank hold request · ₹{c.bank_hold.amount.toLocaleString("en-IN")} · {c.bank_hold.bank}
+                    {t("bank_hold_req")} · ₹{c.bank_hold.amount.toLocaleString("en-IN")} · {c.bank_hold.bank}
                     {c.bank_hold.utr && <> · UTR <span className="font-mono">{c.bank_hold.utr}</span></>}
                   </p>
                   <ol className="mt-3 grid grid-cols-3 gap-2">
@@ -291,7 +292,7 @@ export function CaseTracker() {
                       return (
                         <li key={s} className={`rounded-xl p-3 text-center text-sm ${done ? (s === "on_hold" ? "bg-indiagreen-500 text-white font-semibold" : "bg-green-50 text-green-800") : "bg-slate-50 text-slate-400"}`}>
                           {done ? <CheckCircle2 size={16} className="mx-auto mb-1" /> : <Loader2 size={16} className={`mx-auto mb-1 ${i === order + 1 ? "animate-spin" : ""}`} />}
-                          {s === "sent" ? "Sent to bank" : s === "received" ? "Bank received" : "Amount on hold"}
+                          {s === "sent" ? t("hold_sent") : s === "received" ? t("hold_received") : t("hold_on")}
                         </li>
                       );
                     })}
@@ -300,14 +301,14 @@ export function CaseTracker() {
               )}
               <div className="mt-4 flex flex-col sm:flex-row gap-2">
                 <a href="tel:1930" className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 text-white px-4 py-3 font-semibold hover:bg-red-700">
-                  <Phone size={18} /> Call 1930
+                  <Phone size={18} /> {t("call_1930_short")}
                 </a>
                 <button
                   onClick={async () => setC(await requestCallback(c.ack_no))}
                   disabled={c.callback_requested}
                   className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-red-300 text-red-700 px-4 py-3 font-semibold hover:bg-red-50 disabled:opacity-60"
                 >
-                  <PhoneCall size={18} /> {c.callback_requested ? "Call-back booked" : "Line busy? Request call-back"}
+                  <PhoneCall size={18} /> {c.callback_requested ? t("callback_booked") : t("callback_request")}
                 </button>
               </div>
             </section>
@@ -315,10 +316,11 @@ export function CaseTracker() {
 
           {/* Timeline + escalation history (D1, D3) */}
           <section className="card p-5" aria-labelledby="tl-h">
-            <h2 id="tl-h" className="font-semibold text-navy-900">Timeline</h2>
+            <h2 id="tl-h" className="font-semibold text-navy-900">{t("timeline")}</h2>
+            {locale !== "en-IN" && <p className="mt-1 text-xs text-slate-500">{t("server_note")}</p>}
             {escalations.length > 0 && (
               <p className="mt-1 text-sm text-red-700">
-                Escalated {escalations.length} time{escalations.length > 1 ? "s" : ""}. Every missed deadline is recorded against the officer and station.
+                {t("escalated_times", { n: escalations.length })}
               </p>
             )}
             <ol className="mt-4 relative border-l-2 border-slate-200 ml-2 space-y-4">
@@ -329,7 +331,7 @@ export function CaseTracker() {
                     {e.note.replace(/ \[L\d-\d+\]$/, "")}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {e.actor} · {new Date(e.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "medium" })}
+                    {e.actor} · {new Date(e.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" })}
                   </p>
                 </li>
               ))}
@@ -341,18 +343,18 @@ export function CaseTracker() {
           {/* Notifications inbox (D4, simulated) */}
           <section className="card p-5" aria-labelledby="sms-h">
             <h2 id="sms-h" className="font-semibold text-navy-900 flex items-center gap-2">
-              <Bell size={18} /> SMS updates
+              <Bell size={18} /> {t("sms_updates")}
             </h2>
             <ul className="mt-3 space-y-2 max-h-72 overflow-auto">
               {notes.map((n) => (
                 <li key={n.id} className="rounded-xl bg-slate-50 p-3 text-sm">
                   <p className="flex items-center gap-1 text-xs text-slate-500 mb-1">
-                    <MessageSquare size={12} /> {n.channel.toUpperCase()} · {new Date(n.at).toLocaleTimeString("en-IN")}
+                    <MessageSquare size={12} /> {n.channel.toUpperCase()} · {new Date(n.at).toLocaleTimeString(locale)}
                   </p>
                   {n.text}
                 </li>
               ))}
-              {notes.length === 0 && <li className="text-sm text-slate-500">No messages yet.</li>}
+              {notes.length === 0 && <li className="text-sm text-slate-500">{t("no_messages")}</li>}
             </ul>
           </section>
 
@@ -360,7 +362,7 @@ export function CaseTracker() {
           {c.amount_lost > 0 && (
             <section className="card p-5" aria-labelledby="safe-h">
               <h2 id="safe-h" className="font-semibold text-navy-900 flex items-center gap-2">
-                <ShieldCheck size={18} /> Do these now
+                <ShieldCheck size={18} /> {t("do_now")}
               </h2>
               <ul className="mt-3 space-y-2">
                 {SAFETY.map((s, i) => (
@@ -368,13 +370,14 @@ export function CaseTracker() {
                     <label className="flex items-start gap-2 text-sm cursor-pointer">
                       <input type="checkbox" className="mt-0.5" checked={checked[i]} onChange={() => setChecked((p) => p.map((v, j) => (j === i ? !v : v)))} />
                       <span className={checked[i] ? "line-through text-slate-400" : ""}>
-                        {s.includes("Sanchar Saathi") ? (
+                        {tx(s)}
+                        {s.includes("Sanchar Saathi") && (
                           <>
-                            Report a lost or misused SIM, and check connections in your name, on{" "}
-                            <a href="https://sancharsaathi.gov.in" target="_blank" rel="noreferrer" className="text-navy-700 underline">Sanchar Saathi</a>
+                            {" "}
+                            <a href="https://sancharsaathi.gov.in" target="_blank" rel="noreferrer" className="text-navy-700 underline">
+                              ↗ sancharsaathi.gov.in
+                            </a>
                           </>
-                        ) : (
-                          s
                         )}
                       </span>
                     </label>
@@ -386,20 +389,20 @@ export function CaseTracker() {
 
           {/* Case details + evidence manifest */}
           <section className="card p-5" aria-labelledby="det-h">
-            <h2 id="det-h" className="font-semibold text-navy-900">Your complaint</h2>
+            <h2 id="det-h" className="font-semibold text-navy-900">{t("your_complaint")}</h2>
             <p className="mt-2 text-sm text-slate-700 whitespace-pre-wrap">{c.story}</p>
             {c.suspect.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-1.5">
                 {c.suspect.map((s, i) => (
                   <li key={i} className="text-xs rounded-full bg-red-50 text-red-800 px-2 py-0.5">
-                    {ENTITY_LABEL[s.type]}: <span className="font-mono">{s.value}</span>
+                    {t(entityKey(s.type))}: <span className="font-mono">{s.value}</span>
                   </li>
                 ))}
               </ul>
             )}
             {c.evidence.length > 0 && (
               <div className="mt-4">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Evidence manifest</p>
+                <p className="text-xs uppercase tracking-wide text-slate-500">{t("evidence_manifest")}</p>
                 <ul className="mt-2 space-y-1.5">
                   {c.evidence.map((f) => (
                     <li key={f.id} className="text-xs">
@@ -417,11 +420,11 @@ export function CaseTracker() {
           {/* Prevention tips matched to crime type */}
           <section className="card p-5 bg-saffron-50 border-saffron-100" aria-labelledby="tip-h">
             <h2 id="tip-h" className="font-semibold text-navy-900 flex items-center gap-2">
-              <Lightbulb size={18} className="text-saffron-600" /> Stay safe from this scam
+              <Lightbulb size={18} className="text-saffron-600" /> {t("stay_safe")}
             </h2>
             <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
-              {tips.map((t) => (
-                <li key={t}>• {t}</li>
+              {tips.map((tip) => (
+                <li key={tip}>• {tx(tip)}</li>
               ))}
             </ul>
           </section>
