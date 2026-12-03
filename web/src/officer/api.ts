@@ -77,6 +77,31 @@ export interface OfficerCase {
   bank_hold: { status: string; victim_bank: string; amount: number } | null;
   narrative: string; citizen_name: string; citizen_phone_masked: string | null; owner_id: number | null; owner_name: string | null;
   contributors: { id: number; name: string; role: Role }[];
+  escalation_reports: EscalationReport[];
+}
+/** Missed-deadline report, filed on every escalation (rule 8). Append-only on the server. */
+export interface EscalationReport {
+  id: number; complaint_id: number; ack_no: string; kind: "sla_breach" | "citizen_request";
+  from_level: number; to_level: number;
+  failed_officer_id: number | null; failed_officer_name: string | null; failed_officer_role: Role | null; failed_officer_station: string | null;
+  sent_to_id: number | null; sent_to_name: string | null;
+  assigned_at: string | null; sla_due_at: string | null; overdue_minutes: number | null;
+  acknowledged: boolean; actions_taken: number; times_opened: number; warnings_ignored: number[]; prior_misses: number;
+  reason: string; golden_hour: boolean; amount_lost: number; report_text: string; created_at: string;
+}
+export interface OfficerAccountability {
+  officer_id: number; name: string; role: Role; station: string | null; missed_deadlines: number; citizen_escalations: number;
+  golden_hour_misses: number; worst_overdue_minutes: number | null; last_miss_at: string | null;
+}
+export interface Accountability { officers: OfficerAccountability[]; reports: EscalationReport[] }
+
+/** SLA minutes as "12 min", "3 h 5 min", "2.5 days". */
+export function fmtMinutes(m: number | null | undefined): string {
+  if (m == null) return "—";
+  const r = Math.max(0, Math.round(m));
+  if (r < 60) return `${r} min`;
+  if (r < 48 * 60) return `${Math.floor(r / 60)} h${r % 60 ? ` ${r % 60} min` : ""}`;
+  return `${(r / 1440).toFixed(1)} days`;
 }
 export interface Evidence { id: number; file_name: string | null; size_bytes: number | null; mime_type: string | null; sha256: string; uploaded_at: string; ocr_text: string | null }
 export interface EscalationItem { id: number; ack_no: string; subcategory_label: string; golden_hour: boolean; level: number; level_label: string; owner_name: string | null; breached_by: string[]; escalated_at: string | null; open_for_hours: number; sla: Sla }

@@ -9,6 +9,7 @@ import {
   type EvidenceItem, type OfficerCase, type Officer,
 } from "@/officer/lib/api";
 import { ErrorNote, GoldenTag, LevelTag, SlaClock, usePoll, useStaff } from "@/officer/components/Staff";
+import { ReportCard } from "@/officer/ReportCard";
 
 /**
  * E2: case view. Every GET of a case is written to the audit log as a "view" (E5), so this
@@ -117,6 +118,13 @@ function CaseDetails({ caseId }: { caseId: number }) {
               </ul>
             )}
           </Section>
+
+          {!!c.escalation_reports?.length && <Section title={`Missed-deadline reports (${c.escalation_reports.length})`}>
+            <p className="mb-3 text-sm text-slate-600">Filed automatically on escalation. Reports cannot be edited or deleted.</p>
+            <div className="space-y-3">
+              {[...c.escalation_reports].reverse().map((report) => <ReportCard key={report.id} r={report} />)}
+            </div>
+          </Section>}
 
           <Section title="Timeline and audit log">
             <ol className="space-y-2 text-sm">

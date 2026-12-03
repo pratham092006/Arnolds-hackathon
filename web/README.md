@@ -60,7 +60,7 @@ The IDs depend on seed order; check with `select id, name from users`. `src/citi
 ## Officer console
 
 `/officer` (queue), `/officer/case/{id}` (case view and actions),
-`/officer/escalations` (supervisors), `/bank` (simulated fraud desk), and `/dashboard`
+`/officer/escalations` and `/officer/accountability` (supervisors), `/bank` (simulated fraud desk), and `/dashboard`
 (public statistics). Incoming links to `/officer/cases/{id}` redirect to the canonical
 case page. These routes share the authenticated staff layout; duplicate officer route
 groups were consolidated during the merge. The public dashboard uses the citizen
@@ -88,6 +88,7 @@ the included Compose stack intentionally stays in local demo-auth mode.
 
 Run `npm test` for authentication-header and out-of-order-response regressions
 (Node 22.18+ supports the TypeScript test imports).
+
 
 
 ## Demo mode

@@ -10,12 +10,20 @@ from app.auth import mask_account, mask_phone
 from app.domain import cases, sla
 from app.domain.routing import owner_label
 from app.enums import LEVEL_LABEL, ActionCode, EntityType, Level, Status
-from app.models import BankHoldRequest, CaseEvent, Complaint, ComplaintContributor, User
+from app.models import (
+    BankHoldRequest,
+    CaseEvent,
+    Complaint,
+    ComplaintContributor,
+    EscalationReport,
+    User,
+)
 from app.schemas import (
     BankHoldSummary,
     CaseEventOut,
     ComplaintOut,
     EntityIO,
+    EscalationReportOut,
     OfficerCaseOut,
     QueueItem,
     SlaOut,
@@ -149,6 +157,28 @@ def officer_case(db: Session, c: Complaint, now: datetime) -> OfficerCaseOut:
         owner_id=c.owner_id,
         owner_name=owner.name if owner else None,
         contributors=contributors,
+        escalation_reports=[report_out(r) for r in db.scalars(
+            select(EscalationReport).where(EscalationReport.complaint_id == c.id)
+            .order_by(EscalationReport.id)).all()],
+    )
+
+
+def report_out(r: EscalationReport) -> EscalationReportOut:
+    """Built from the report's own snapshot, so it shows the officer as they were then."""
+    f = r.facts or {}
+    failed = f.get("failed_officer") or {}
+    sent = f.get("sent_to") or {}
+    return EscalationReportOut(
+        id=r.id, complaint_id=r.complaint_id, ack_no=f.get("ack_no", ""), kind=r.kind,
+        from_level=r.from_level, to_level=r.to_level,
+        failed_officer_id=r.failed_officer_id, failed_officer_name=failed.get("name"),
+        failed_officer_role=failed.get("role"), failed_officer_station=failed.get("station"),
+        sent_to_id=r.sent_to_id, sent_to_name=sent.get("name"),
+        assigned_at=r.assigned_at, sla_due_at=r.sla_due_at, overdue_minutes=r.overdue_minutes,
+        acknowledged=r.acknowledged, actions_taken=r.actions_taken, times_opened=r.times_opened,
+        warnings_ignored=r.warnings_ignored or [], prior_misses=r.prior_misses, reason=r.reason,
+        golden_hour=bool(f.get("golden_hour")), amount_lost=float(f.get("amount_lost") or 0),
+        report_text=r.report_text, created_at=r.created_at,
     )
 
 
