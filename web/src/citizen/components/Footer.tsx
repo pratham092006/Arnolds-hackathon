@@ -16,6 +16,7 @@ export function Footer() {
           <Link href="/report" className="hover:underline">{t("nav_report")}</Link>
           <Link href="/check" className="hover:underline">{t("nav_check")}</Link>
           <Link href="/track" className="hover:underline">{t("nav_track")}</Link>
+          <Link href="/dashboard" className="hover:underline">{t("nav_stats")}</Link>
           <a href="https://sancharsaathi.gov.in" className="hover:underline" target="_blank" rel="noreferrer">Sanchar Saathi</a>
         </div>
         <div className="space-y-2">
