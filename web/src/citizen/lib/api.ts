@@ -605,3 +605,31 @@ export function setDemo(d: DemoSettings) {
     body: JSON.stringify({ enabled: d.enabled, seconds_per_hour: d.secondsPerHour }),
   }).catch(() => undefined);
 }
+
+// ------------------------------------------------------------------ public dashboard (F1)
+
+export interface StateStats {
+  state: string;
+  complaints: number;
+  medianFirstResponseHours: number | null;
+  slaCompliancePercent: number | null;
+  escalationsByLevel: Record<number, number>; // escalations *to* level 1-4
+}
+
+/** Anonymised per-state figures from GET /public/stats (no auth, cached 60 s on the server). */
+export async function getPublicStats(): Promise<StateStats[]> {
+  const rows = await http<{
+    state: string;
+    complaints: number;
+    median_first_response_hours: number | null;
+    sla_compliance_percent: number | null;
+    escalations_by_level: Record<string, number>;
+  }[]>("/public/stats");
+  return rows.map((r) => ({
+    state: r.state,
+    complaints: r.complaints,
+    medianFirstResponseHours: r.median_first_response_hours,
+    slaCompliancePercent: r.sla_compliance_percent,
+    escalationsByLevel: Object.fromEntries(Object.entries(r.escalations_by_level).map(([k, v]) => [Number(k), v])),
+  }));
+}

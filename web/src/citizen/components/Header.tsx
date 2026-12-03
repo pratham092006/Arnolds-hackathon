@@ -18,6 +18,7 @@ export function Header() {
     { href: "/report", label: t("nav_report") },
     { href: "/check", label: t("nav_check") },
     { href: "/track", label: t("nav_track") },
+    { href: "/dashboard", label: t("nav_stats") },
   ];
 
   return (
