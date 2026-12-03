@@ -160,9 +160,9 @@ export function runScamCheck(input: string): ScamCheckResult {
   let summary: string;
   if (verdict === "reported") {
     const top = reported.sort((a, b) => b.report_count - a.report_count)[0];
-    summary = `Reported scam: ${top.entity.type === "upi" ? "this UPI ID" : top.entity.type === "phone" ? "this number" : top.entity.type === "url" ? "this website" : "this identifier"} appears in ${top.report_count} complaints. Do not pay or reply.`;
+    summary = `${top.entity.type === "upi" ? "This UPI ID" : top.entity.type === "phone" ? "This number" : top.entity.type === "url" ? "This website" : "This identifier"} appears in ${top.report_count} complaints. Do not pay or reply.`;
   } else if (verdict === "suspicious") {
-    summary = "Suspicious: this has the warning signs of a scam. Do not click links, share OTPs or pay anything.";
+    summary = "This has the warning signs of a scam. Do not click links, share OTPs or pay anything.";
   } else if (!checks.length && !signals.length) {
     summary = "We couldn't find a phone number, UPI ID or link to check. Paste the full message or the identifier.";
   } else {
