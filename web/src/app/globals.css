@@ -4,6 +4,9 @@
 @import "tailwindcss";
 
 @theme {
+  --color-portal-ink: #101630;
+  --color-portal-blue: #3544a0;
+  --color-portal-mist: #edf1ff;
   --color-navy-50: #eef3fb;
   --color-navy-100: #d7e2f5;
   --color-navy-200: #aec4ea;
@@ -22,11 +25,11 @@
 }
 
 :root {
-  --bg: #f6f8fc;
+  --bg: #f1f4fc;
   --fg: #0f172a;
   --muted: #475569;
   --card: #ffffff;
-  --border: #e2e8f0;
+  --border: #dce3f3;
 }
 
 body {

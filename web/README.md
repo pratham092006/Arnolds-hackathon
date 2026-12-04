@@ -90,7 +90,6 @@ Run `npm test` for authentication-header and out-of-order-response regressions
 (Node 22.18+ supports the TypeScript test imports).
 
 
-
 ## Demo mode
 
 Use the footer toggle. It shrinks SLA hours to seconds, so judges can watch a Golden Hour case climb L0 → L1 → L2 live.

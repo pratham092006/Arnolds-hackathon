@@ -2,8 +2,9 @@
 change here is a contract change: tell the front-end owners."""
 
 from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.enums import ActionCode, EntityType, Role, Status, Verdict
 from app.validation import DatabaseId
@@ -47,6 +48,14 @@ class NotificationOut(BaseModel):
 
 
 # ---------------------------------------------------------------- AI (A2, A3)
+
+
+SpeechLanguage = Literal["en", "hi", "mr", "ta", "bn", "te", "gu"]
+
+
+class SpeechTranscript(BaseModel):
+    text: str
+    language: SpeechLanguage
 
 
 class ClassifyRequest(BaseModel):
@@ -195,6 +204,9 @@ class QueueItem(BaseModel):
     sla: SlaOut
     citizen_phone_masked: str | None
     created_at: datetime
+    owner_id: int | None = None
+    owner_name: str | None = None
+    mine: bool = False  # the requesting officer owns this case
 
 
 class EscalationReportOut(BaseModel):
@@ -294,10 +306,55 @@ class IdentifierVerdict(BaseModel):
     reasons: list[str]
 
 
+class RedFlag(BaseModel):
+    quote: str  # exact words from the checked message
+    why: str
+
+
+class AiCheck(BaseModel):
+    risk: Literal["low", "medium", "high"]
+    scam_type: str = ""
+    red_flags: list[RedFlag] = []
+    explanation: str  # in the language the user wrote in
+    model: str  # backend that answered: local model name, "claude" or "cache"
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class AskRequest(BaseModel):
+    message: str = Field(min_length=3, max_length=8000)  # the message that was checked
+    history: list[ChatTurn] = Field(default=[], max_length=10)
+    question: str = Field(min_length=1, max_length=500)
+
+
+class AskResponse(BaseModel):
+    answer: str
+    model: str
+
+
 class CheckResponse(BaseModel):
     verdict: Verdict
     reasons: list[str]
     identifiers: list[IdentifierVerdict]
+    ai: AiCheck | None = None  # None when no AI backend was reachable
+
+
+class ScamAssistantRequest(BaseModel):
+    screen_text: str = Field(default="", max_length=2900)
+    messages: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+    ] = Field(min_length=1, max_length=5)
+    previous_question: str = Field(default="", max_length=250)
+
+
+class ScamAssistantResponse(BaseModel):
+    verdict: Verdict
+    reasons: list[str]
+    guidance: str
+    question: str
 
 
 # ---------------------------------------------------------------- admin / demo
@@ -306,6 +363,17 @@ class CheckResponse(BaseModel):
 class DemoMode(BaseModel):
     enabled: bool
     seconds_per_hour: float = Field(default=1.0, gt=0, le=3600)
+
+
+class FastForwardIn(BaseModel):
+    ack_no: str = Field(min_length=1, max_length=32)
+
+
+class FastForwardOut(BaseModel):
+    complaint_id: int
+    ack_no: str
+    from_level: int
+    level: int
 
 
 class ScanOut(BaseModel):

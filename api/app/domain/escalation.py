@@ -114,3 +114,20 @@ def _check_paused(db: Session, cid: int, now: datetime, result: ScanResult) -> N
                "for information from you.", c.id)
         cases._event(db, c, ActionCode.CITIZEN_REMINDER, now, note=f"Day {day} reminder")
         result.reminded.append(c.id)
+
+
+def fast_forward(db: Session, c: Complaint, now: datetime) -> bool:
+    """Demo control: pull the case's deadline to `now` and run the normal breach path.
+
+    Everything a real breach does still happens (SLA_BREACH event, accountability report,
+    notifications, L2 email); the reason says it was fast-forwarded so the audit log stays
+    honest. Raises RuleViolation if the case has no running clock or is already at L4.
+    """
+    if c.status == Status.CLOSED or c.paused or c.sla_due_at is None:
+        raise cases.RuleViolation("This case has no running SLA clock to fast-forward")
+    if c.level >= Level.L4_I4C:
+        raise cases.RuleViolation("Already at I4C (L4), the top of the ladder")
+    c.sla_due_at = now
+    label = LEVEL_LABEL[Level(c.level)]
+    reason = f"No action by {label} within the SLA (demo: clock fast-forwarded)"
+    return cases.escalate(db, c, now, reason=reason, breach=True)

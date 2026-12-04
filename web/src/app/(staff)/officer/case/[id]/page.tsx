@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, FileText, RefreshCw, ShieldAlert, UserRoundCog } from "lucide-react";
+import { ArrowLeft, FastForward, FileText, RefreshCw, ShieldAlert, UserRoundCog } from "lucide-react";
 import {
   ACTION_LABEL, EVENT_LABEL, STATUS_LABEL, SUPERVISOR_ROLES, actionsFor, api, inr, openEvidence, utc,
   type EvidenceItem, type OfficerCase, type Officer,
@@ -109,7 +109,7 @@ function CaseDetails({ caseId }: { caseId: number }) {
                     <span className="font-medium">{ev.file_name ?? `evidence-${ev.id}`}</span>
                     <span className="text-xs text-slate-500">{ev.size_bytes ? `${Math.ceil(ev.size_bytes / 1024)} KB · ` : ""}{utc(ev.uploaded_at).toLocaleString("en-IN")}</span>
                     <code className="text-xs text-slate-500" title={ev.sha256}>SHA-256 {ev.sha256.slice(0, 16)}…</code>
-                    <button onClick={() => openEvidence(persona.id, ev.id).catch((e) => setError(e.message))}
+                    <button onClick={() => openEvidence(persona.id, ev.id, ev.file_name).catch((e) => setError(e.message))}
                       className="ml-auto rounded-lg border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50">
                       Open (hash re-checked)
                     </button>
@@ -149,9 +149,39 @@ function CaseDetails({ caseId }: { caseId: number }) {
           <ErrorNote error={error} />
           {!closed && <ActionForm c={c} onDone={setC} onError={setError} />}
           {isSupervisor && !closed && <AssignForm c={c} onDone={setC} onError={setError} />}
+          {persona.role === "i4c_admin" && !closed && c.level < 4 && (
+            <FastForwardButton c={c} onDone={load} onError={setError} />
+          )}
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Demo control (I4C admin): breach this case's SLA now instead of waiting out the clock. */
+function FastForwardButton({ c, onDone, onError }: { c: OfficerCase; onDone: () => void; onError: (e: string | null) => void }) {
+  const { persona } = useStaff();
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    onError(null);
+    try {
+      await api.fastForward(persona.id, c.ack_no);
+      onDone();
+    } catch (e) {
+      onError(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="rounded-xl border border-saffron-500/40 bg-saffron-50 p-4">
+      <h2 className="font-semibold text-navy-900">Demo: skip the wait</h2>
+      <p className="mt-1 text-sm text-slate-700">Pulls the SLA deadline to now and runs the real breach: escalation, accountability report, notifications.</p>
+      <button onClick={go} disabled={busy} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-600 disabled:opacity-50">
+        <FastForward size={14} aria-hidden /> {busy ? "Escalating…" : `Fast-forward SLA (L${c.level} → L${c.level + 1})`}
+      </button>
+    </section>
   );
 }
 

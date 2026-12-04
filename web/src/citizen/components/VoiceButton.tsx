@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square } from "lucide-react";
+import { Loader2, Mic, Square } from "lucide-react";
 import { SPEECH_LANGS } from "@/citizen/lib/i18n";
 import { useApp } from "./Providers";
+import { nativeBridge, useServerVoice } from "./useServerVoice";
 
 // Minimal typing for the Web Speech API (not in TS's DOM lib).
 interface SpeechRecognitionLike {
@@ -24,8 +25,9 @@ function getRecognition(): (new () => SpeechRecognitionLike) | null {
 }
 
 /**
- * Voice input (A5). Uses the browser's speech recognition for now; the back
- * end swaps in Bhashini / Whisper for languages the browser lacks.
+ * Browser speech recognition where it exists and works (Chrome, Safari). Marathi, and every
+ * language inside the phone app or a browser without recognition, records audio instead and
+ * has the API transcribe it.
  */
 export function VoiceButton({
   defaultLang,
@@ -38,13 +40,32 @@ export function VoiceButton({
 }) {
   const { t } = useApp();
   const [supported, setSupported] = useState(false);
+  const [native, setNative] = useState(false);
+  const [ready, setReady] = useState(false);
   const [listening, setListening] = useState(false);
   const [lang, setLang] = useState(defaultLang);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState("");
   const recRef = useRef<SpeechRecognitionLike | null>(null);
 
-  useEffect(() => setSupported(!!getRecognition()), []);
+  const server = useServerVoice(onText, lang.split("-")[0]);
+  // The in-app browser (iOS WKWebView, Android WebView) has no usable speech recognition.
+  const useServer = lang === "mr-IN" || native || !supported;
+  const active = useServer ? server.status === "recording" : listening;
+  const pending = server.status === "starting" || server.status === "processing";
+
+  useEffect(() => {
+    setSupported(!!getRecognition());
+    setNative(!!nativeBridge());
+    setReady(true);
+  }, []);
+  useEffect(() => () => {
+    const rec = recRef.current;
+    if (rec) {
+      rec.onresult = rec.onerror = rec.onend = null;
+      rec.stop();
+    }
+  }, []);
   useEffect(() => setLang(defaultLang), [defaultLang]);
 
   function start() {
@@ -60,11 +81,11 @@ export function VoiceButton({
       let interimText = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript;
-        else interimText += r[0].transcript;
+        if (r.isFinal) finalText += ` ${r[0].transcript.trim()}`;
+        else interimText += ` ${r[0].transcript.trim()}`;
       }
-      if (finalText) onText(finalText.trim());
-      setInterim(interimText);
+      if (finalText.trim()) onText(finalText.trim());
+      setInterim(interimText.trim());
     };
     rec.onerror = (e) => {
       setError(e.error === "not-allowed" ? t("mic_denied") : t("voice_error", { e: e.error }));
@@ -75,15 +96,19 @@ export function VoiceButton({
       setInterim("");
     };
     recRef.current = rec;
-    rec.start();
-    setListening(true);
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setError(t("voice_error", { e: "microphone unavailable" }));
+    }
   }
 
   function stop() {
     recRef.current?.stop();
   }
 
-  if (!supported) return null;
+  if (!ready) return null;
 
   return (
     <div className="flex flex-col gap-1">
@@ -92,7 +117,7 @@ export function VoiceButton({
           aria-label={t("voice_lang")}
           value={lang}
           onChange={(e) => setLang(e.target.value)}
-          disabled={listening}
+          disabled={listening || server.status !== "idle"}
           className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
         >
           {SPEECH_LANGS.map((l) => (
@@ -103,12 +128,13 @@ export function VoiceButton({
         </select>
         <button
           type="button"
-          onClick={listening ? stop : start}
-          aria-pressed={listening}
-          aria-label={listening ? t("voice_stop") : t("voice_start")}
-          className={`grid place-items-center h-10 w-10 rounded-full text-white ${listening ? "bg-red-600 pulse-ring" : "bg-navy-700 hover:bg-navy-800"}`}
+          onClick={useServer ? (active ? server.stop : server.start) : (active ? stop : start)}
+          disabled={pending}
+          aria-pressed={active}
+          aria-label={active ? t("voice_stop") : t("voice_start")}
+          className={`grid place-items-center h-10 w-10 rounded-full text-white disabled:opacity-50 ${active ? "bg-red-600 pulse-ring" : "bg-navy-700 hover:bg-navy-800"}`}
         >
-          {listening ? <Square size={16} /> : <Mic size={18} />}
+          {pending ? <Loader2 size={17} className="animate-spin" /> : active ? <Square size={16} /> : <Mic size={18} />}
         </button>
       </div>
       {listening && (
@@ -116,7 +142,15 @@ export function VoiceButton({
           {listeningLabel} {interim && <span className="italic text-slate-600">“{interim}”</span>}
         </p>
       )}
-      {error && <p className="text-xs text-red-700">{error}</p>}
+      {useServer && (
+        <p className="text-xs text-slate-600" aria-live="polite">
+          {server.status === "recording" ? t("voice_recording") :
+            server.status === "processing" ? t("voice_processing") :
+            server.status === "starting" ? t("voice_starting") :
+            t("voice_server_hint")}
+        </p>
+      )}
+      {(useServer ? server.error : error) && <p role="alert" className="text-xs text-red-700">{useServer ? server.error : error}</p>}
     </div>
   );
 }

@@ -7,7 +7,7 @@
 // NEXT_PUBLIC_DEMO_ADMIN_ID the I4C admin that may switch the server's demo mode.
 
 import type {
-  CaseEvent, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
+  AiCheck, CaseEvent, ChatTurn, Classification, Complaint, Entity, EntityType, EvidenceFile, ExtractedEvidence,
   Level, NewComplaintInput, Notification, ScamCheckResult, Status, Verdict,
 } from "./types";
 import { CATEGORIES } from "./categories";
@@ -39,6 +39,34 @@ async function http<T>(path: string, init?: RequestInit & { as?: string }): Prom
     throw new Error(msg);
   }
   return (res.status === 204 ? undefined : res.json()) as Promise<T>;
+}
+
+/**
+ * An abort signal that fires after `ms` or when `outer` aborts. Hand-rolled because
+ * AbortSignal.any / AbortSignal.timeout are missing in older Android WebViews and Safari < 17.4.
+ */
+function deadline(ms: number, outer?: AbortSignal): AbortSignal {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException("The request timed out.", "TimeoutError")), ms);
+  const stop = () => clearTimeout(timer);
+  controller.signal.addEventListener("abort", stop, { once: true });
+  if (outer) {
+    if (outer.aborted) controller.abort(outer.reason);
+    else outer.addEventListener("abort", () => controller.abort(outer.reason), { once: true });
+  }
+  return controller.signal;
+}
+
+/** Server-side speech to text (Whisper). `language` is a 2-letter app language code, e.g. "hi". */
+export async function transcribeSpeech(audio: Blob, language: string, signal?: AbortSignal): Promise<string> {
+  const form = new FormData();
+  form.append("file", audio, "recording.wav");
+  const result = await http<{ text: string }>(`/ai/transcribe/${encodeURIComponent(language)}`, {
+    method: "POST",
+    body: form,
+    signal: deadline(90_000, signal),
+  });
+  return result.text;
 }
 
 // ------------------------------------------------------------------ API shapes (subset)
@@ -522,7 +550,10 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
     verdict: "safe" | "suspicious" | "reported_scam";
     reasons: string[];
     identifiers: { type: EntityType; value: string; verdict: "safe" | "suspicious" | "reported_scam"; report_count: number; reasons: string[] }[];
-  }>("/checker/check", { method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER });
+    ai?: AiCheck | null;
+  }>("/checker/check", {
+    method: "POST", body: JSON.stringify({ text: input }), as: DEMO_USER, signal: deadline(25_000),
+  });
   const v = (x: string): Verdict => (x === "reported_scam" ? "reported" : (x as Verdict));
   // Per-identifier reasons come back prefixed with "<value>: "; the rest are message-level signals.
   const prefixed = (s: string) => r.identifiers.some((i) => s.startsWith(`${i.value}: `));
@@ -531,7 +562,17 @@ export async function scamCheck(input: string): Promise<ScamCheckResult> {
     summary: "",
     checks: r.identifiers.map((i) => ({ entity: { type: i.type, value: i.value }, verdict: v(i.verdict), reasons: i.reasons, report_count: i.report_count })),
     message_signals: r.reasons.filter((s) => !prefixed(s) && !s.startsWith("Nothing matched")),
+    ai: r.ai ?? null,
   };
+}
+
+/** C1: follow-up question about a checked message. Throws when the AI is unavailable. */
+export async function askAssistant(message: string, history: ChatTurn[], question: string): Promise<{ answer: string; model: string }> {
+  return http("/checker/ask", {
+    method: "POST",
+    body: JSON.stringify({ message, history: history.slice(-10), question }),
+    as: DEMO_USER,
+  });
 }
 
 /** C4: adds a report to the suspect registry. Reporting the same identifier twice is not an error. */

@@ -1,4 +1,5 @@
-"""Thin Claude wrapper: JSON-schema structured output plus a disk cache.
+"""Thin LLM wrapper: JSON-schema structured output from Claude or a local Ollama model,
+plus a disk cache.
 
 The cache (ai_cache.json) is the PRD's "LLM down during the demo" fallback: run the demo
 inputs once before judging and the answers replay even with no network.
@@ -57,13 +58,40 @@ def _save_cache(key: str, value: Any) -> None:
             log.warning("could not write AI cache %s: %s", _CACHE_PATH, e)
 
 
-def structured(task: str, system: str, user_text: str, schema: dict, max_tokens: int = 2048):
-    """Return a dict matching `schema`, from cache or from Claude. Raises LLMUnavailable."""
+def structured(task: str, system: str, user_text: str, schema: dict, max_tokens: int = 2048,
+               meta: dict | None = None, cache: bool = True):
+    """Return a dict matching `schema`, from cache, Claude or the local model.
+
+    If `meta` is given, meta["backend"] is set to "cache", "claude" or the local model name.
+    cache=False skips the disk cache (one-off answers such as chat replies).
+    Raises LLMUnavailable when every configured backend fails.
+    """
+    meta = {} if meta is None else meta
     key = hashlib.sha256(f"{task}\n{system}\n{user_text}".encode()).hexdigest()
-    cached = _load_cache().get(key)
+    cached = _load_cache().get(key) if cache else None
     if cached is not None:
+        meta["backend"] = "cache"
         return cached
 
+    backends = [("claude", _claude)]
+    if settings.local_llm_url:
+        local = (settings.local_llm_model, _local)
+        backends = [local, *backends] if settings.local_llm_first else [*backends, local]
+    errors = []
+    for name, backend in backends:
+        try:
+            data = backend(system, user_text, schema, max_tokens)
+        except LLMUnavailable as e:
+            errors.append(str(e))
+            continue
+        if cache:
+            _save_cache(key, data)
+        meta["backend"] = name
+        return data
+    raise LLMUnavailable("; ".join(errors))
+
+
+def _claude(system: str, user_text: str, schema: dict, max_tokens: int) -> dict:
     client = _get_client()
     import anthropic
 
@@ -87,6 +115,38 @@ def structured(task: str, system: str, user_text: str, schema: dict, max_tokens:
     text = next((b.text for b in response.content if b.type == "text"), None)
     if text is None:
         raise LLMUnavailable("no text block in response")
-    data = json.loads(text)
-    _save_cache(key, data)
+    return json.loads(text)
+
+
+def _local(system: str, user_text: str, schema: dict, max_tokens: int) -> dict:
+    """Ollama /api/chat. `format` constrains decoding to the JSON schema."""
+    import httpx
+
+    # Short connect timeout: an offline home PC should fail fast, not stall the request.
+    timeout = httpx.Timeout(settings.local_llm_timeout_seconds, connect=3.0)
+    try:
+        response = httpx.post(
+            f"{settings.local_llm_url.rstrip('/')}/api/chat",
+            json={
+                "model": settings.local_llm_model,
+                "stream": False,
+                "format": schema,
+                "options": {"temperature": 0, "num_predict": max_tokens},
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user_text},
+                ],
+            },
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        body = response.json()
+        data = json.loads(body["message"]["content"])
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as e:
+        raise LLMUnavailable(f"local LLM: {e!r}") from e
+
+    if body.get("done_reason") == "length":
+        raise LLMUnavailable("local LLM: output truncated")
+    if not isinstance(data, dict) or set(schema.get("required", [])) - data.keys():
+        raise LLMUnavailable("local LLM: output does not match schema")
     return data

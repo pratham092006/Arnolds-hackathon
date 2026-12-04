@@ -48,7 +48,12 @@ export interface QueueItem {
   sla: Sla;
   citizen_phone_masked: string | null;
   created_at: string;
+  owner_id: number | null;
+  owner_name: string | null;
+  mine: boolean;
 }
+
+export type QueueScope = "area" | "mine";
 
 export interface CaseEvent {
   id: number;
@@ -203,7 +208,7 @@ export async function http<T>(path: string, as: number | null, init?: RequestIni
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  queue: (as: number) => http<QueueItem[]>("/officer/queue", as),
+  queue: (as: number, scope: QueueScope = "area") => http<QueueItem[]>(`/officer/queue?scope=${scope}`, as),
   case: (as: number, id: number) => http<OfficerCase>(`/officer/cases/${id}`, as),
   act: (as: number, id: number, action_code: string, note: string) =>
     http<OfficerCase>(`/officer/cases/${id}/actions`, as, post({ action_code, note })),
@@ -222,16 +227,39 @@ export const api = {
     http<DemoMode>("/admin/demo-mode", as, { method: "PUT", body: JSON.stringify(d) }),
   scan: (as: number) =>
     http<{ escalated: number[]; warned: number[] }>("/admin/escalation/scan", as, { method: "POST" }),
+  fastForward: (as: number, ack_no: string) =>
+    http<{ complaint_id: number; ack_no: string; from_level: number; level: number }>(
+      "/admin/escalation/fast-forward", as, post({ ack_no })),
   stats: () => http<StateStats[]>("/public/stats", null),
   trends: () => http<Trend[]>("/public/trends", null),
 };
 
 /** Evidence files need the auth header, so fetch them and open as a blob URL. */
-export async function openEvidence(as: number, id: number): Promise<void> {
+export async function openEvidence(as: number, id: number, filename?: string | null): Promise<void> {
   if (!BASE) return;
   const res = await fetch(`${BASE}/evidence/${id}/file`, { headers: await staffHeaders(as) });
   if (!res.ok) throw new ApiError(res.status, res.status === 409 ? "Integrity check failed: file changed" : "Could not open file");
-  const url = URL.createObjectURL(await res.blob());
+  const file = await res.blob();
+  const bridge = (window as Window & {
+    CyberSurakshaEvidence?: { postMessage(message: string): void };
+  }).CyberSurakshaEvidence;
+  if (bridge) {
+    return new Promise<void>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not open the file."));
+      reader.onload = () => {
+        const data = String(reader.result).split(",", 2)[1];
+        bridge.postMessage(JSON.stringify({
+          filename: filename || `evidence-${id}`,
+          mime: file.type,
+          data,
+        }));
+        resolve();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  const url = URL.createObjectURL(file);
   window.open(url, "_blank", "noopener");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

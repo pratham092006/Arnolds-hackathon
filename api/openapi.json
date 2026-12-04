@@ -458,6 +458,102 @@
         }
       }
     },
+    "/ai/transcribe/{language}": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Transcribe",
+        "description": "A5: transcribe a short recording in one of the app's languages into an editable draft.\n\nThe phone app's in-app browser has no speech recognition, so every language is recorded\non the device and transcribed here with Whisper.",
+        "operationId": "transcribe_ai_transcribe__language__post",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "en",
+                "hi",
+                "mr",
+                "ta",
+                "bn",
+                "te",
+                "gu"
+              ],
+              "type": "string",
+              "title": "Language"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_transcribe_ai_transcribe__language__post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTranscript"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/complaints": {
       "post": {
         "tags": [
@@ -866,8 +962,23 @@
           "officer"
         ],
         "summary": "My Queue",
+        "description": "E1. `mine`: open cases this officer owns. `area`: every open case in their jurisdiction\n(station for IO/SHO, district for SP, state for nodal, all for I4C), own cases first.\nSeeing a case is not acting on it: actions still need cases.can_act.",
         "operationId": "my_queue_officer_queue_get",
         "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mine",
+                "area"
+              ],
+              "type": "string",
+              "default": "mine",
+              "title": "Scope"
+            }
+          },
           {
             "name": "authorization",
             "in": "header",
@@ -1457,6 +1568,126 @@
         }
       }
     },
+    "/checker/ask": {
+      "post": {
+        "tags": [
+          "scam-checker"
+        ],
+        "summary": "Ask",
+        "description": "C1: follow-up question about a checked message, answered by the AI assistant.",
+        "operationId": "ask_checker_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checker/assistant": {
+      "post": {
+        "tags": [
+          "scam-checker"
+        ],
+        "summary": "Assistant",
+        "description": "Assess a user-selected screen excerpt and their follow-up messages.",
+        "operationId": "assistant_checker_assistant_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScamAssistantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScamAssistantResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/demo-mode": {
       "get": {
         "tags": [
@@ -1528,7 +1759,7 @@
           "admin"
         ],
         "summary": "Set Demo Mode",
-        "description": "Hours become seconds. Only affects SLA clocks started after the switch.",
+        "description": "Hours become seconds. Clocks already running are re-timed, keeping the share used.",
         "operationId": "set_demo_mode_admin_demo_mode_put",
         "parameters": [
           {
@@ -1650,6 +1881,84 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/escalation/fast-forward": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Fast Forward",
+        "description": "Demo: breach one case's SLA now so judges see the escalation without waiting.",
+        "operationId": "fast_forward_admin_escalation_fast_forward_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-demo-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FastForwardIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FastForwardOut"
                 }
               }
             }
@@ -2512,6 +2821,96 @@
         ],
         "title": "ActionCode"
       },
+      "AiCheck": {
+        "properties": {
+          "risk": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Risk"
+          },
+          "scam_type": {
+            "type": "string",
+            "title": "Scam Type",
+            "default": ""
+          },
+          "red_flags": {
+            "items": {
+              "$ref": "#/components/schemas/RedFlag"
+            },
+            "type": "array",
+            "title": "Red Flags",
+            "default": []
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk",
+          "explanation",
+          "model"
+        ],
+        "title": "AiCheck"
+      },
+      "AskRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 3,
+            "title": "Message"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "History",
+            "default": []
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "question"
+        ],
+        "title": "AskRequest"
+      },
+      "AskResponse": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer",
+          "model"
+        ],
+        "title": "AskResponse"
+      },
       "AssignRequest": {
         "properties": {
           "io_id": {
@@ -2566,6 +2965,20 @@
           "amount"
         ],
         "title": "BankHoldSummary"
+      },
+      "Body_transcribe_ai_transcribe__language__post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_transcribe_ai_transcribe__language__post"
       },
       "Body_upload_evidence_evidence_post": {
         "properties": {
@@ -2707,6 +3120,30 @@
         ],
         "title": "CaseEventOut"
       },
+      "ChatTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatTurn"
+      },
       "CheckRequest": {
         "properties": {
           "text": {
@@ -2740,6 +3177,16 @@
             },
             "type": "array",
             "title": "Identifiers"
+          },
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3755,6 +4202,49 @@
         "type": "object",
         "title": "ExtractedFields"
       },
+      "FastForwardIn": {
+        "properties": {
+          "ack_no": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Ack No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ack_no"
+        ],
+        "title": "FastForwardIn"
+      },
+      "FastForwardOut": {
+        "properties": {
+          "complaint_id": {
+            "type": "integer",
+            "title": "Complaint Id"
+          },
+          "ack_no": {
+            "type": "string",
+            "title": "Ack No"
+          },
+          "from_level": {
+            "type": "integer",
+            "title": "From Level"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_id",
+          "ack_no",
+          "from_level",
+          "level"
+        ],
+        "title": "FastForwardOut"
+      },
       "FeedbackInput": {
         "properties": {
           "rating": {
@@ -4444,6 +4934,33 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine",
+            "default": false
           }
         },
         "type": "object",
@@ -4460,6 +4977,24 @@
           "created_at"
         ],
         "title": "QueueItem"
+      },
+      "RedFlag": {
+        "properties": {
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quote",
+          "why"
+        ],
+        "title": "RedFlag"
       },
       "ReportInput": {
         "properties": {
@@ -4532,6 +5067,68 @@
           "bank"
         ],
         "title": "Role"
+      },
+      "ScamAssistantRequest": {
+        "properties": {
+          "screen_text": {
+            "type": "string",
+            "maxLength": 2900,
+            "title": "Screen Text",
+            "default": ""
+          },
+          "messages": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Messages"
+          },
+          "previous_question": {
+            "type": "string",
+            "maxLength": 250,
+            "title": "Previous Question",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "ScamAssistantRequest"
+      },
+      "ScamAssistantResponse": {
+        "properties": {
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "guidance": {
+            "type": "string",
+            "title": "Guidance"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "reasons",
+          "guidance",
+          "question"
+        ],
+        "title": "ScamAssistantResponse"
       },
       "ScanOut": {
         "properties": {
@@ -4625,6 +5222,33 @@
           "golden_hour"
         ],
         "title": "SlaOut"
+      },
+      "SpeechTranscript": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "hi",
+              "mr",
+              "ta",
+              "bn",
+              "te",
+              "gu"
+            ],
+            "title": "Language"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "language"
+        ],
+        "title": "SpeechTranscript"
       },
       "Status": {
         "type": "string",
